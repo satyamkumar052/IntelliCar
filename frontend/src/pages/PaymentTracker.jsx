@@ -10,10 +10,6 @@ import {
   PieChart, Pie
 } from 'recharts';
 
-import { DatePicker } from '@mui/x-date-pickers/DatePicker';
-import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
-import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import dayjs from 'dayjs';
 import { toast } from 'react-toastify';
 
 const TYPE_META = {
@@ -32,7 +28,7 @@ const STATUS_COLORS = {
 
 const TYPES = ['Service', 'Challan', 'Insurance', 'RoadTax', 'Other'];
 
-const formatCurrency = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
+const formatCurrency = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(n);
 
 /* ───────────── Main Component ───────────── */
 const PaymentTracker = () => {
@@ -60,7 +56,7 @@ const PaymentTracker = () => {
       setStats(statsRes.data.data);
       setCars(carsRes.data.data);
     } catch (err) {
-      console.error(err);
+      toast.error(err.response?.data?.message || 'Unable to load payment details.');
     } finally {
       setLoading(false);
     }
@@ -80,7 +76,7 @@ const PaymentTracker = () => {
       toast.success('Payment added successfully!');
     } catch (err) {
       console.error(err);
-      toast.error('Failed to add payment.');
+      toast.error(err.response?.data?.message || 'Failed to add payment.');
     } finally {
       setFormLoading(false);
     }
@@ -92,7 +88,7 @@ const PaymentTracker = () => {
       setDeleteId(null);
       await fetchData();
     } catch (err) {
-      console.error(err);
+      toast.error(err.response?.data?.message || 'Unable to delete this payment.');
     }
   };
 
@@ -106,7 +102,7 @@ const PaymentTracker = () => {
         p.paymentType.toLowerCase().includes(q) ||
         (p.note && p.note.toLowerCase().includes(q)) ||
         (p.transactionId && p.transactionId.toLowerCase().includes(q)) ||
-        (p.car && (`${p.car.make} ${p.car.model}`).toLowerCase().includes(q))
+        (p.car && (`${p.car.brand} ${p.car.model}`).toLowerCase().includes(q))
       );
     }
     return list;
@@ -172,6 +168,21 @@ const PaymentTracker = () => {
         .pay-row {
           transition: background 0.15s ease;
         }
+        @media (max-width: 980px) {
+          .pay-table-head { display: none !important; }
+          .pay-row {
+            min-width: 0 !important;
+            grid-template-columns: minmax(0,1fr) auto !important;
+            padding: 18px !important;
+            gap: 12px !important;
+          }
+          .pay-row > :nth-child(2) { grid-column: 1; grid-row: 2; }
+          .pay-row > :nth-child(3) { grid-column: 2; grid-row: 1; text-align: right; }
+          .pay-row > :nth-child(4) { text-align: right; }
+          .pay-row > :nth-child(6) { grid-row: 4; white-space: normal; }
+          .pay-row > :last-child { grid-row: 3; grid-column: 2; }
+          .pay-row button { padding: 10px; }
+        }
         .pay-input {
           background: rgba(255,255,255,0.03);
           border: 1px solid rgba(255,255,255,0.08);
@@ -182,7 +193,7 @@ const PaymentTracker = () => {
           outline: none;
           transition: border-color 0.2s, box-shadow 0.2s;
           width: 100%;
-          font-family: 'Manrope', sans-serif;
+          font-family: 'Inter', sans-serif;
         }
         .pay-input:focus {
           border-color: rgba(56,189,248,0.5);
@@ -202,7 +213,7 @@ const PaymentTracker = () => {
           outline: none;
           transition: border-color 0.2s;
           width: 100%;
-          font-family: 'Manrope', sans-serif;
+          font-family: 'Inter', sans-serif;
           cursor: pointer;
         }
         .pay-select:focus {
@@ -224,7 +235,7 @@ const PaymentTracker = () => {
           border: 1px solid;
           cursor: pointer;
           transition: all 0.15s ease;
-          font-family: 'Space Grotesk', sans-serif;
+          font-family: 'Inter Tight', sans-serif;
         }
         .pay-chip:hover {
           filter: brightness(1.2);
@@ -243,7 +254,7 @@ const PaymentTracker = () => {
           font-weight: 700;
           letter-spacing: 0.06em;
           text-transform: uppercase;
-          font-family: 'Space Grotesk', sans-serif;
+          font-family: 'Inter Tight', sans-serif;
         }
       `}</style>
 
@@ -253,21 +264,21 @@ const PaymentTracker = () => {
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 gap-4 pay-animate">
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <div className="w-2 h-2 rounded-full bg-sky-400" style={{ animation: 'pulse-dot 2s ease infinite' }} />
-              <span className="font-['Space_Grotesk'] text-[11px] font-semibold tracking-[0.2em] text-sky-400/70 uppercase">
+              <div className="w-2 h-2 rounded-full bg-primary-container" style={{ animation: 'pulse-dot 2s ease infinite' }} />
+              <span className="font-['Inter_Tight'] text-[11px] font-semibold tracking-[0.2em] text-primary/70 uppercase">
                 Financial Overview
               </span>
             </div>
-            <h1 className="text-2xl md:text-3xl font-['Space_Grotesk'] font-bold text-white tracking-tight">
+            <h1 className="text-2xl md:text-3xl font-['Inter_Tight'] font-bold text-white tracking-tight">
               Payment Tracker
             </h1>
-            <p className="text-slate-500 text-sm mt-1 font-['Manrope']">
+            <p className="text-slate-400 text-sm mt-1 font-['Inter']">
               Track all your vehicle-related expenses in one place.
             </p>
           </div>
           <button
             onClick={() => setShowForm(true)}
-            className="flex items-center gap-2 bg-sky-500 hover:bg-sky-400 text-[#0b0e14] px-5 py-2.5 rounded-lg font-['Space_Grotesk'] font-bold text-sm tracking-wide transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(56,189,248,0.2)]"
+            className="flex items-center gap-2 bg-primary-container hover:bg-primary text-[#0b0e14] px-5 py-2.5 rounded-lg font-['Inter_Tight'] font-bold text-sm tracking-wide transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(56,189,248,0.2)]"
           >
             <Plus size={16} strokeWidth={2.5} />
             Add Payment
@@ -276,7 +287,7 @@ const PaymentTracker = () => {
 
         {/* ── Stats Cards ── */}
         {stats && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
             {[
               { label: 'Total Spent', value: formatCurrency(stats.totalSpent), icon: <TrendingUp size={18} />, accent: '#38bdf8', delay: 'pay-stagger-1' },
               { label: 'This Month', value: formatCurrency(stats.monthlySpent), icon: <Calendar size={18} />, accent: '#a78bfa', delay: 'pay-stagger-2' },
@@ -290,7 +301,7 @@ const PaymentTracker = () => {
                   background: 'rgba(255,255,255,0.02)',
                   border: '1px solid rgba(255,255,255,0.06)',
                   borderRadius: 12,
-                  padding: '20px 22px',
+                  padding: 'clamp(14px, 2vw, 22px)',
                   position: 'relative',
                   overflow: 'hidden',
                 }}
@@ -301,13 +312,13 @@ const PaymentTracker = () => {
                 }} />
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="font-['Space_Grotesk'] text-[11px] font-semibold tracking-[0.15em] uppercase mb-1.5"
-                      style={{ color: `${card.accent}99` }}>
+                    <p className="font-['Inter_Tight'] text-[11px] font-semibold tracking-[0.15em] uppercase mb-1.5"
+                      style={{ color: card.accent }}>
                       {card.label}
                     </p>
-                    <p className="text-2xl font-['Space_Grotesk'] font-bold text-white">{card.value}</p>
+                    <p className="text-xl md:text-2xl break-all font-['Inter_Tight'] font-bold text-white">{card.value}</p>
                   </div>
-                  <div style={{
+                  <div className="max-sm:!hidden" style={{
                     width: 40, height: 40, borderRadius: 10,
                     background: `${card.accent}10`,
                     border: `1px solid ${card.accent}20`,
@@ -323,7 +334,7 @@ const PaymentTracker = () => {
         )}
 
         {/* ── Charts Row ── */}
-        {stats && stats.count > 0 && (
+        {stats && stats.totalSpent > 0 && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
             {/* Bar Chart */}
             <div className="pay-animate pay-stagger-2" style={{
@@ -331,8 +342,8 @@ const PaymentTracker = () => {
               border: '1px solid rgba(255,255,255,0.06)',
               borderRadius: 12, padding: '20px 22px',
             }}>
-              <h3 className="font-['Space_Grotesk'] text-sm font-bold text-white mb-4 flex items-center gap-2">
-                <TrendingUp size={14} className="text-sky-400" />
+              <h3 className="font-['Inter_Tight'] text-sm font-bold text-white mb-4 flex items-center gap-2">
+                <TrendingUp size={14} className="text-primary" />
                 Spending by Category
               </h3>
               <div style={{ height: 200 }}>
@@ -340,17 +351,17 @@ const PaymentTracker = () => {
                   <BarChart data={barData} barSize={32} margin={{ top: 0, right: 0, bottom: 0, left: -20 }}>
                     <XAxis
                       dataKey="name" axisLine={false} tickLine={false}
-                      tick={{ fill: '#64748b', fontSize: 11, fontFamily: 'Space Grotesk' }}
+                      tick={{ fill: '#979eac', fontSize: 11, fontFamily: 'Inter Tight' }}
                     />
                     <YAxis
                       axisLine={false} tickLine={false}
-                      tick={{ fill: '#475569', fontSize: 10, fontFamily: 'Space Grotesk' }}
+                      tick={{ fill: '#475569', fontSize: 10, fontFamily: 'Inter Tight' }}
                       tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`}
                     />
                     <Tooltip
                       contentStyle={{
                         background: '#1e293b', border: '1px solid rgba(255,255,255,0.1)',
-                        borderRadius: 8, fontSize: 12, fontFamily: 'Manrope',
+                        borderRadius: 8, fontSize: 12, fontFamily: 'Inter',
                       }}
                       labelStyle={{ color: '#94a3b8' }}
                       formatter={(value) => [formatCurrency(value), 'Amount']}
@@ -372,7 +383,7 @@ const PaymentTracker = () => {
               border: '1px solid rgba(255,255,255,0.06)',
               borderRadius: 12, padding: '20px 22px',
             }}>
-              <h3 className="font-['Space_Grotesk'] text-sm font-bold text-white mb-4 flex items-center gap-2">
+              <h3 className="font-['Inter_Tight'] text-sm font-bold text-white mb-4 flex items-center gap-2">
                 <CreditCard size={14} className="text-purple-400" />
                 Distribution
               </h3>
@@ -404,8 +415,8 @@ const PaymentTracker = () => {
                   {pieData.map(d => (
                     <div key={d.name} className="flex items-center gap-2">
                       <div style={{ width: 8, height: 8, borderRadius: 2, background: d.color }} />
-                      <span className="text-xs text-slate-400 font-['Manrope'] flex-1">{d.name}</span>
-                      <span className="text-xs text-slate-300 font-['Space_Grotesk'] font-semibold">
+                      <span className="text-xs text-slate-400 font-['Inter'] flex-1">{d.name}</span>
+                      <span className="text-xs text-slate-300 font-['Inter_Tight'] font-semibold">
                         {formatCurrency(d.value)}
                       </span>
                     </div>
@@ -420,10 +431,10 @@ const PaymentTracker = () => {
         <div className="pay-animate pay-stagger-3 flex flex-col md:flex-row gap-3 mb-5">
           {/* Search */}
           <div className="relative flex-1 max-w-sm">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="Search payments..."
+              aria-label="Search payments" placeholder="Search payments..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pay-input"
@@ -437,7 +448,7 @@ const PaymentTracker = () => {
               className={`pay-chip ${!filterType ? 'active' : ''}`}
               style={{
                 background: !filterType ? 'rgba(56,189,248,0.12)' : 'transparent',
-                color: !filterType ? '#38bdf8' : '#64748b',
+                color: !filterType ? '#38bdf8' : '#979eac',
                 borderColor: !filterType ? 'rgba(56,189,248,0.3)' : 'rgba(255,255,255,0.08)'
               }}
               onClick={() => setFilterType('')}
@@ -450,7 +461,7 @@ const PaymentTracker = () => {
                 className={`pay-chip ${filterType === t ? 'active' : ''}`}
                 style={{
                   background: filterType === t ? TYPE_META[t].bg : 'transparent',
-                  color: filterType === t ? TYPE_META[t].color : '#64748b',
+                  color: filterType === t ? TYPE_META[t].color : '#979eac',
                   borderColor: filterType === t ? TYPE_META[t].border : 'rgba(255,255,255,0.08)',
                 }}
                 onClick={() => setFilterType(filterType === t ? '' : t)}
@@ -466,18 +477,18 @@ const PaymentTracker = () => {
         <div className="pay-animate pay-stagger-4" style={{
           background: 'rgba(255,255,255,0.02)',
           border: '1px solid rgba(255,255,255,0.06)',
-          borderRadius: 12, overflow: 'hidden',
+          borderRadius: 12, overflowX: 'auto',
         }}>
           {/* Table Header */}
-          <div style={{
+          <div className="pay-table-head" style={{
             display: 'grid',
-            gridTemplateColumns: '1fr 1.2fr 0.8fr 0.7fr 1.2fr 0.6fr 48px',
+            minWidth: 870, gap: 8, overflowWrap: 'anywhere', gridTemplateColumns: '1fr 1.2fr 0.8fr 0.7fr 1.2fr 0.6fr 48px',
             padding: '12px 20px',
             borderBottom: '1px solid rgba(255,255,255,0.06)',
             background: 'rgba(255,255,255,0.01)',
           }}>
             {['Type', 'Vehicle', 'Amount', 'Status', 'Date / TXN', 'Note', ''].map((h, i) => (
-              <span key={i} className="font-['Space_Grotesk'] text-[10px] font-bold tracking-[0.15em] uppercase text-slate-500">
+              <span key={i} className="font-['Inter_Tight'] text-[10px] font-bold tracking-[0.15em] uppercase text-slate-400">
                 {h}
               </span>
             ))}
@@ -486,11 +497,11 @@ const PaymentTracker = () => {
           {/* Rows */}
           {filteredPayments.length === 0 ? (
             <div className="py-16 text-center">
-              <IndianRupee size={28} className="mx-auto text-slate-600 mb-3" />
-              <p className="text-slate-500 text-sm font-['Manrope']">No payments found.</p>
+              <IndianRupee size={28} className="mx-auto text-slate-400 mb-3" />
+              <p className="text-slate-400 text-sm font-['Inter']">No payments found.</p>
               <button
                 onClick={() => setShowForm(true)}
-                className="mt-3 text-sky-400 text-xs font-['Space_Grotesk'] font-semibold hover:underline"
+                className="mt-3 text-primary text-xs font-['Inter_Tight'] font-semibold hover:underline"
               >
                 + Add your first payment
               </button>
@@ -501,7 +512,7 @@ const PaymentTracker = () => {
               return (
                 <div key={payment._id} className="pay-row" style={{
                   display: 'grid',
-                  gridTemplateColumns: '1fr 1.2fr 0.8fr 0.7fr 1.2fr 0.6fr 48px',
+                  minWidth: 870, gap: 8, overflowWrap: 'anywhere', gridTemplateColumns: '1fr 1.2fr 0.8fr 0.7fr 1.2fr 0.6fr 48px',
                   padding: '14px 20px',
                   borderBottom: '1px solid rgba(255,255,255,0.03)',
                   alignItems: 'center',
@@ -516,7 +527,7 @@ const PaymentTracker = () => {
                     }}>
                       {meta.icon}
                     </div>
-                    <span className="text-sm text-slate-200 font-['Space_Grotesk'] font-semibold">
+                    <span className="text-sm text-slate-200 font-['Inter_Tight'] font-semibold">
                       {payment.paymentType}
                     </span>
                   </div>
@@ -525,23 +536,23 @@ const PaymentTracker = () => {
                   <div className="flex items-center gap-1.5">
                     {payment.car ? (
                       <>
-                        <Car size={12} className="text-slate-500" />
-                        <span className="text-sm text-slate-300 font-['Manrope']">
-                          {payment.car.make} {payment.car.model}
+                        <Car size={12} className="text-slate-400" />
+                        <span className="text-sm text-slate-300 font-['Inter']">
+                          {payment.car.brand} {payment.car.model}
                           {payment.car.registrationNumber && (
-                            <span className="text-slate-500 ml-1 text-xs">
+                            <span className="text-slate-400 ml-1 text-xs">
                               ({payment.car.registrationNumber})
                             </span>
                           )}
                         </span>
                       </>
                     ) : (
-                      <span className="text-xs text-slate-600">—</span>
+                      <span className="text-xs text-slate-400">—</span>
                     )}
                   </div>
 
                   {/* Amount */}
-                  <span className="text-sm text-white font-['Space_Grotesk'] font-bold">
+                  <span className="text-sm text-white font-['Inter_Tight'] font-bold">
                     {formatCurrency(payment.amount)}
                   </span>
 
@@ -562,20 +573,20 @@ const PaymentTracker = () => {
 
                   {/* Date / TXN */}
                   <div>
-                    <div className="text-sm text-slate-300 font-['Manrope']">
+                    <div className="text-sm text-slate-300 font-['Inter']">
                       {new Date(payment.date).toLocaleDateString('en-IN', {
-                        day: 'numeric', month: 'short', year: 'numeric'
+                        day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata'
                       })}
                     </div>
                     {payment.transactionId && (
-                      <div className="text-[10px] text-slate-600 font-['DM_Mono',monospace] mt-0.5">
+                      <div className="text-[10px] text-slate-400 font-['DM_Mono',monospace] mt-0.5">
                         {payment.transactionId}
                       </div>
                     )}
                   </div>
 
                   {/* Note */}
-                  <div className="text-xs text-slate-500 font-['Manrope'] truncate" title={payment.note}>
+                  <div className="text-xs text-slate-400 font-['Inter'] truncate" title={payment.note}>
                     {payment.note || '—'}
                   </div>
 
@@ -592,7 +603,7 @@ const PaymentTracker = () => {
                         </button>
                         <button
                           onClick={() => setDeleteId(null)}
-                          className="text-slate-500 hover:text-slate-300 p-1 rounded transition-colors"
+                          className="text-slate-400 hover:text-slate-300 p-1 rounded transition-colors"
                           title="Cancel"
                         >
                           <X size={13} />
@@ -601,7 +612,7 @@ const PaymentTracker = () => {
                     ) : (
                       <button
                         onClick={() => setDeleteId(payment._id)}
-                        className="text-slate-600 hover:text-red-400 p-1 rounded transition-colors opacity-0 group-hover:opacity-100"
+                        className="text-slate-400 hover:text-red-400 p-1 rounded transition-colors opacity-0 group-hover:opacity-100"
                         style={{ opacity: 1 }}
                         title="Delete payment"
                       >
@@ -621,11 +632,11 @@ const PaymentTracker = () => {
               borderTop: '1px solid rgba(255,255,255,0.06)',
               display: 'flex', justifyContent: 'space-between', alignItems: 'center',
             }}>
-              <span className="text-xs text-slate-500 font-['Manrope']">
+              <span className="text-xs text-slate-400 font-['Inter']">
                 {filteredPayments.length} payment{filteredPayments.length !== 1 ? 's' : ''} shown
               </span>
-              <span className="text-sm text-white font-['Space_Grotesk'] font-bold">
-                Total: {formatCurrency(filteredPayments.reduce((s, p) => s + p.amount, 0))}
+              <span className="text-sm text-white font-['Inter_Tight'] font-bold">
+                Completed: {formatCurrency(filteredPayments.filter(p => p.status === 'completed').reduce((s, p) => s + p.amount, 0))}
               </span>
             </div>
           )}
@@ -637,11 +648,11 @@ const PaymentTracker = () => {
           <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ padding: 16 }}>
             <div className="pay-overlay absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowForm(false)} />
 
-            <div className="pay-modal relative w-full max-w-lg" style={{
+            <div role="dialog" aria-modal="true" aria-label="New payment" className="pay-modal relative w-full max-w-lg" style={{
               background: '#111827',
               border: '1px solid rgba(255,255,255,0.08)',
-              borderRadius: 16,
-              overflow: 'hidden',
+              borderRadius: 16, maxHeight: '90dvh',
+              overflowY: 'auto',
             }}>
               {/* Modal header */}
               <div style={{
@@ -650,12 +661,12 @@ const PaymentTracker = () => {
                 display: 'flex', justifyContent: 'space-between', alignItems: 'center',
               }}>
                 <div>
-                  <h2 className="text-lg font-['Space_Grotesk'] font-bold text-white">New Payment</h2>
-                  <p className="text-xs text-slate-500 font-['Manrope'] mt-0.5">Record a new expense</p>
+                  <h2 className="text-lg font-['Inter_Tight'] font-bold text-white">New Payment</h2>
+                  <p className="text-xs text-slate-400 font-['Inter'] mt-0.5">Record a new expense</p>
                 </div>
                 <button
-                  onClick={() => setShowForm(false)}
-                  className="text-slate-500 hover:text-white p-1.5 rounded-lg hover:bg-white/5 transition-all"
+                  aria-label="Close" onClick={() => setShowForm(false)}
+                  className="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-white/5 transition-all"
                 >
                   <X size={18} />
                 </button>
@@ -666,12 +677,10 @@ const PaymentTracker = () => {
                 <div className="grid grid-cols-2 gap-4 mb-4">
                   {/* Payment Type */}
                   <div>
-                    <label className="block font-['Space_Grotesk'] text-[11px] font-semibold tracking-[0.12em] uppercase text-slate-500 mb-1.5">
+                    <label className="block font-['Inter_Tight'] text-[11px] font-semibold tracking-[0.12em] uppercase text-slate-400 mb-1.5">
                       Type
                     </label>
-                    <select
-                      className="pay-select"
-                      value={formData.paymentType}
+                    <select aria-label="Payment type" className="pay-select" value={formData.paymentType}
                       onChange={(e) => setFormData({ ...formData, paymentType: e.target.value })}
                     >
                       {TYPES.map(t => <option key={t} value={t}>{t}</option>)}
@@ -680,11 +689,11 @@ const PaymentTracker = () => {
 
                   {/* Amount */}
                   <div>
-                    <label className="block font-['Space_Grotesk'] text-[11px] font-semibold tracking-[0.12em] uppercase text-slate-500 mb-1.5">
+                    <label className="block font-['Inter_Tight'] text-[11px] font-semibold tracking-[0.12em] uppercase text-slate-400 mb-1.5">
                       Amount (₹)
                     </label>
                     <input
-                      type="number"
+                      type="number" min="0.01" step="0.01" aria-label="Amount"
                       className="pay-input"
                       placeholder="0"
                       value={formData.amount}
@@ -697,18 +706,16 @@ const PaymentTracker = () => {
                 <div className="grid grid-cols-2 gap-4 mb-4">
                   {/* Vehicle */}
                   <div>
-                    <label className="block font-['Space_Grotesk'] text-[11px] font-semibold tracking-[0.12em] uppercase text-slate-500 mb-1.5">
-                      Vehicle <span className="text-slate-600">(optional)</span>
+                    <label className="block font-['Inter_Tight'] text-[11px] font-semibold tracking-[0.12em] uppercase text-slate-400 mb-1.5">
+                      Vehicle <span className="text-slate-400">(optional)</span>
                     </label>
-                    <select
-                      className="pay-select"
-                      value={formData.carId}
+                    <select aria-label="Vehicle" className="pay-select" value={formData.carId}
                       onChange={(e) => setFormData({ ...formData, carId: e.target.value })}
                     >
                       <option value="">No vehicle</option>
                       {cars.map(c => (
                         <option key={c._id} value={c._id}>
-                          {c.make} {c.model} {c.registrationNumber ? `(${c.registrationNumber})` : ''}
+                          {c.brand} {c.model} {c.registrationNumber ? `(${c.registrationNumber})` : ''}
                         </option>
                       ))}
                     </select>
@@ -716,12 +723,10 @@ const PaymentTracker = () => {
 
                   {/* Status */}
                   <div>
-                    <label className="block font-['Space_Grotesk'] text-[11px] font-semibold tracking-[0.12em] uppercase text-slate-500 mb-1.5">
+                    <label className="block font-['Inter_Tight'] text-[11px] font-semibold tracking-[0.12em] uppercase text-slate-400 mb-1.5">
                       Status
                     </label>
-                    <select
-                      className="pay-select"
-                      value={formData.status}
+                    <select aria-label="status" className="pay-select" value={formData.status}
                       onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                     >
                       <option value="completed">Completed</option>
@@ -733,55 +738,21 @@ const PaymentTracker = () => {
 
                 {/* Date */}
                 <div className="mb-4">
-                  <label className="block font-['Space_Grotesk'] text-[11px] font-semibold tracking-[0.12em] uppercase text-slate-500 mb-1.5">
-                    Date <span className="text-slate-600">(defaults to today)</span>
+                  <label className="block font-['Inter_Tight'] text-[11px] font-semibold tracking-[0.12em] uppercase text-slate-400 mb-1.5">
+                    Date <span className="text-slate-400">(defaults to today)</span>
                   </label>
-                  <LocalizationProvider dateAdapter={AdapterDayjs}>
-                    <DatePicker
-                      value={formData.date ? dayjs(formData.date) : null}
-                      onChange={(newValue) => setFormData({ ...formData, date: newValue ? newValue.toDate() : null })}
-                      sx={{
-                        width: '100%',
-                        '& .MuiInputBase-root': {
-                          color: '#e2e8f0',
-                          fontFamily: 'Manrope, sans-serif',
-                          fontSize: '14px',
-                          background: 'rgba(255,255,255,0.03)',
-                          border: '1px solid rgba(255,255,255,0.08)',
-                          borderRadius: '8px',
-                          transition: 'border-color 0.2s, box-shadow 0.2s',
-                          padding: 0,
-                          '&:hover': {
-                            borderColor: 'rgba(56,189,248,0.5)',
-                          },
-                          '&.Mui-focused': {
-                            borderColor: 'rgba(56,189,248,0.5)',
-                            boxShadow: '0 0 0 3px rgba(56,189,248,0.08)',
-                          }
-                        },
-                        '& .MuiOutlinedInput-notchedOutline': {
-                          border: 'none',
-                        },
-                        '& .MuiInputBase-input': {
-                          padding: '10px 14px',
-                        },
-                        '& .MuiSvgIcon-root': {
-                          color: '#94a3b8'
-                        }
-                      }}
-                    />
-                  </LocalizationProvider>
+                  <input type="date" aria-label="Payment date" className="pay-input" value={formData.date || ""} onChange={e => setFormData({ ...formData, date: e.target.value || null })} />
                 </div>
 
                 {/* Note */}
                 <div className="mb-6">
-                  <label className="block font-['Space_Grotesk'] text-[11px] font-semibold tracking-[0.12em] uppercase text-slate-500 mb-1.5">
-                    Note <span className="text-slate-600">(optional)</span>
+                  <label className="block font-['Inter_Tight'] text-[11px] font-semibold tracking-[0.12em] uppercase text-slate-400 mb-1.5">
+                    Note <span className="text-slate-400">(optional)</span>
                   </label>
                   <input
                     type="text"
                     className="pay-input"
-                    placeholder="e.g. Oil change, tyre replacement..."
+                    aria-label="Note" maxLength={500} placeholder="e.g. Oil change, tyre replacement..."
                     value={formData.note}
                     onChange={(e) => setFormData({ ...formData, note: e.target.value })}
                   />
@@ -792,14 +763,14 @@ const PaymentTracker = () => {
                   <button
                     type="button"
                     onClick={() => setShowForm(false)}
-                    className="flex-1 py-2.5 rounded-lg border border-white/10 text-slate-400 font-['Space_Grotesk'] font-semibold text-sm hover:bg-white/5 transition-colors"
+                    className="flex-1 py-2.5 rounded-lg border border-white/10 text-slate-400 font-['Inter_Tight'] font-semibold text-sm hover:bg-white/5 transition-colors"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={formLoading || !formData.amount}
-                    className="flex-1 py-2.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-[#0b0e14] font-['Space_Grotesk'] font-bold text-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                    className="flex-1 py-2.5 rounded-lg bg-primary-container hover:bg-primary text-[#0b0e14] font-['Inter_Tight'] font-bold text-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                   >
                     {formLoading ? (
                       <>
