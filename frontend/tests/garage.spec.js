@@ -93,6 +93,7 @@ test('account, garage, document, payment and session lifecycle', async ({ page }
       await page.getByRole('button', { name: 'Generate Matches' }).click();
       await expect(page.locator('.result-card')).toHaveCount(5, { timeout: 15000 });
       await expect(page.locator('.result-card').first()).toContainText('4 of 4');
+      await expect(page.getByText(/Matched on this device/)).toHaveCount(0);
       await page.screenshot({ path: info.outputPath('results.png'), animations: 'disabled' });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     }
