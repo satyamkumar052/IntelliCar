@@ -1,105 +1,67 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../api';
 
-const initialState = {
-    user: null,
-    token: localStorage.getItem('token'),
-    loading: true,
-    error: null,
-};
+const token = localStorage.getItem('token');
+const initialState = { user: null, token, loading: Boolean(token), error: null };
 
-export const fetchUser = createAsyncThunk('auth/fetchUser', async (_, { rejectWithValue }) => {
-    try {
-        const res = await api.get('/auth/me');
-        if (res.data.success) {
-            return res.data.data;
-        }
-        return rejectWithValue('Failed to fetch user');
-    } catch (err) {
-        return rejectWithValue(err.response?.data?.message || 'Failed to fetch user');
-    }
+export const fetchUser = createAsyncThunk('auth/fetchUser', async (_, { signal }) => {
+  const response = await api.get('/auth/me', { signal });
+  return response.data.data;
 });
 
-export const loginUser = createAsyncThunk('auth/loginUser', async ({ email, password }, { rejectWithValue }) => {
+function accountAction(name, path, method = 'post') {
+  return createAsyncThunk('auth/' + name, async (payload, { rejectWithValue }) => {
     try {
-        const res = await api.post('/auth/login', { email, password });
-        if (res.data.success) {
-            localStorage.setItem('token', res.data.data.token);
-            return res.data.data;
-        }
-        return rejectWithValue('Login failed');
-    } catch (err) {
-        return rejectWithValue(err.response?.data?.message || 'Login failed');
+      const { data } = await api[method](path, payload);
+      if (!data?.success || !data.data?._id) throw new Error('Invalid response');
+      if (data.data.token) localStorage.setItem('token', data.data.token);
+      return data.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Could not reach IntelliCar. Please try again shortly.');
     }
-});
+  });
+}
 
-export const registerUser = createAsyncThunk('auth/registerUser', async (userData, { rejectWithValue }) => {
-    try {
-        const res = await api.post('/auth/register', userData);
-        if (res.data.success) {
-            localStorage.setItem('token', res.data.data.token);
-            return res.data.data;
-        }
-        return rejectWithValue('Registration failed');
-    } catch (err) {
-        return rejectWithValue(err.response?.data?.message || 'Registration failed');
-    }
-});
-
-export const updateProfile = createAsyncThunk('auth/updateProfile', async (userData, { rejectWithValue }) => {
-    try {
-        const res = await api.put('/auth/profile', userData);
-        if (res.data.success) {
-            return res.data.data;
-        }
-        return rejectWithValue('Update failed');
-    } catch (err) {
-        return rejectWithValue(err.response?.data?.message || 'Update failed');
-    }
-});
+export const loginUser = accountAction('login', '/auth/login');
+export const registerUser = accountAction('register', '/auth/register');
+export const updateProfile = accountAction('profile', '/auth/profile', 'put');
 
 const authSlice = createSlice({
-    name: 'auth',
-    initialState,
-    reducers: {
-        logout: (state) => {
-            state.user = null;
-            state.token = null;
-            localStorage.removeItem('token');
-        },
-        setLoading: (state, action) => {
-            state.loading = action.payload;
-        }
+  name: 'auth',
+  initialState,
+  reducers: {
+    logout() {
+      localStorage.removeItem('token');
+      return { user: null, token: null, loading: false, error: null };
     },
-    extraReducers: (builder) => {
-        builder
-            .addCase(fetchUser.pending, (state) => {
-                state.loading = true;
-            })
-            .addCase(fetchUser.fulfilled, (state, action) => {
-                state.user = action.payload;
-                state.loading = false;
-            })
-            .addCase(fetchUser.rejected, (state) => {
-                state.user = null;
-                state.token = null;
-                localStorage.removeItem('token');
-                state.loading = false;
-            })
-            .addCase(loginUser.fulfilled, (state, action) => {
-                state.token = action.payload.token;
-                state.user = action.payload;
-            })
-            .addCase(registerUser.fulfilled, (state, action) => {
-                state.token = action.payload.token;
-                state.user = action.payload;
-            })
-            .addCase(updateProfile.fulfilled, (state, action) => {
-                state.user = action.payload;
-            });
-    },
+  },
+  extraReducers(builder) {
+    builder.addCase(fetchUser.pending, (state, action) => {
+      state.loading = true;
+      state.request = action.meta.requestId;
+    });
+    builder.addCase(fetchUser.fulfilled, (state, action) => {
+      if (state.request !== action.meta.requestId) return;
+      state.user = action.payload;
+      state.error = null;
+      state.loading = false;
+    });
+    builder.addCase(fetchUser.rejected, (state, action) => {
+      if (state.request !== action.meta.requestId || action.meta.aborted) return;
+      state.loading = false;
+      state.error = 'We could not load your garage. Check your connection and try again.';
+    });
+    for (const action of [loginUser, registerUser, updateProfile]) {
+      builder.addCase(action.fulfilled, (state, { payload }) => {
+        if (action === updateProfile && state.user?._id !== payload._id) return;
+        state.user = payload;
+        state.token = payload.token || state.token;
+        state.loading = false;
+        state.error = null;
+      });
+    }
+  },
 });
 
-export const { logout, setLoading } = authSlice.actions;
-
+export const { logout } = authSlice.actions;
 export default authSlice.reducer;

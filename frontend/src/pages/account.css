@@ -1,0 +1,22 @@
+.account {
+  min-height: calc(100dvh - var(--header));
+  display: grid;
+  align-items: center;
+  padding: 52px 0;
+  background: linear-gradient(90deg, #090a0d 14%, #090a0de8 36%, #090a0d22 55%), url('/coupe.webp') center / 100% auto no-repeat, #08090b;
+}
+.account form { width: min(100%, 430px); background: #121316f5; padding: clamp(22px, 3vw, 40px); border: 1px solid var(--line); border-radius: 20px; }
+.account h1 { font: 680 clamp(29px, 3vw, 36px)/1.15 var(--display); margin: 18px 0 8px; }
+.account h1 + p, .account fieldset + p, .account small { color: #b6b7bf; font-size: 14px; }
+.account fieldset { margin: 26px 0 20px; display: grid; gap: 18px; }
+.account label { display: block; font-size: 14px; font-weight: 550; }
+.account input { display: block; width: 100%; margin-top: 7px; background: #0b0c10; height: 46px; border: 1px solid #ffffff30; padding: 0 14px; border-radius: 8px; font-size: 16px; }
+.account input:focus { outline: 2px solid var(--orange); outline-offset: 0; }
+.account input[name=password], .account input[name=confirm] { padding-right: 48px; }
+.password-eye { position: absolute; right: 0; bottom: 0; padding: 14px; color: #bebfc5; }
+.account small { font-size: 12px; margin-top: -10px; }
+.account a { color: #ff8458; font-weight: 600; }
+@media (max-width: 880px) {
+  .account { padding: 30px 0; background-size: cover; }
+  .account form { margin: auto; }
+}

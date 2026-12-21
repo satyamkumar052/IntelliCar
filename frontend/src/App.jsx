@@ -1,63 +1,74 @@
-import { Routes, Route } from 'react-router-dom';
+import { createElement, lazy, Suspense, useEffect } from 'react';
+import { Link, Route, Routes, useLocation } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
+import { toast, ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
-
 import Landing from './pages/Landing';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
-import MyCars from './pages/MyCars';
-import Documents from './pages/Documents';
-import Recommendation from './pages/Recommendation';
-import LocationFinder from './pages/LocationFinder';
-import Chatbot from './pages/Chatbot';
-import PaymentTracker from './pages/PaymentTracker';
-import Profile from './pages/Profile';
-import Forum from './pages/Forum';
-import DiscussionDetail from './pages/DiscussionDetail';
-import { useEffect } from 'react';
-import { useDispatch } from 'react-redux';
-import { fetchUser, setLoading } from './store/authSlice';
-import { ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
+import { fetchUser, logout } from './store/authSlice';
+
+const Account = lazy(() => import('./pages/Account'));
+const pages = {
+  dashboard: lazy(() => import('./pages/Dashboard')),
+  'my-cars': lazy(() => import('./pages/MyCars')),
+  documents: lazy(() => import('./pages/Documents')),
+  recommend: lazy(() => import('./pages/Recommendation')),
+  location: lazy(() => import('./pages/LocationFinder')),
+  chatbot: lazy(() => import('./pages/Chatbot')),
+  payments: lazy(() => import('./pages/PaymentTracker')),
+  profile: lazy(() => import('./pages/Profile')),
+  forum: lazy(() => import('./pages/Forum')),
+  'forum/:id': lazy(() => import('./pages/DiscussionDetail')),
+};
+
 function App() {
   const dispatch = useDispatch();
+  const location = useLocation();
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (token) {
-      dispatch(fetchUser());
-    } else {
-      dispatch(setLoading(false));
-    }
+    const expired = () => dispatch(logout());
+    const sync = e => {
+      if (e.key === 'token' || e.key === null) window.location.reload();
+    };
+    window.addEventListener('session-expired', expired);
+    window.addEventListener('storage', sync);
+    const request = localStorage.getItem('token') ? dispatch(fetchUser()) : null;
+    return () => {
+      request?.abort();
+      window.removeEventListener('session-expired', expired);
+      window.removeEventListener('storage', sync);
+    };
   }, [dispatch]);
 
+  useEffect(() => {
+    toast.dismiss();
+    toast.clearWaitingQueue();
+    const target = document.getElementById(location.hash.slice(1));
+    if (target) target.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }, [location]);
+
   return (
-    <div className="min-h-screen flex flex-col bg-surface text-gray-100 font-body">
-      <ToastContainer position="top-left" hideProgressBar theme="dark" autoClose={2000} />
-      <Navbar />
-      <main className="flex-grow pt-16">
-        <Routes>
-          <Route path="/" element={<Landing />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          
-          <Route element={<ProtectedRoute />}>
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/my-cars" element={<MyCars />} />
-            <Route path="/documents" element={<Documents />} />
-            <Route path="/recommend" element={<Recommendation />} />
-            <Route path="/location" element={<LocationFinder />} />
-            <Route path="/chatbot" element={<Chatbot />} />
-            <Route path="/payments" element={<PaymentTracker />} />
-            <Route path="/profile" element={<Profile />} />
-            <Route path="/forum" element={<Forum />} />
-            <Route path="/forum/:id" element={<DiscussionDetail />} />
-          </Route>
-        </Routes>
+    <>
+      <ToastContainer limit={2} pauseOnFocusLoss={false} position="bottom-right" hideProgressBar theme="dark" autoClose={3500} />
+      <a className="skip" href="#content">Skip to content</a>
+      <Navbar key={location.key} />
+      <main id="content">
+        <Suspense fallback={<p role="status" className="p-12 text-center">Loading…</p>}>
+          <Routes>
+            <Route path="/" element={<Landing />} />
+            <Route path="/login" element={<Account key="login" />} />
+            <Route path="/register" element={<Account key="register" register />} />
+            <Route element={<ProtectedRoute />}>
+              {Object.entries(pages).map(([path, Page]) => <Route key={path} path={path} element={createElement(Page)} />)}
+            </Route>
+            <Route path="*" element={<section className="p-12 text-center"><h1 className="text-3xl mb-6">Page not found</h1><Link className="action accent" to="/">Return home</Link></section>} />
+          </Routes>
+        </Suspense>
       </main>
-    </div>
-  )
+    </>
+  );
 }
 
 export default App;
