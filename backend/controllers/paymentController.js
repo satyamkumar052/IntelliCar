@@ -4,58 +4,58 @@ import Car from '../models/Car.js';
 // @desc    Get all payments for a user (with optional type filter)
 // @route   GET /api/payments
 // @access  Private
-const getPayments = async (req, res) => {
+const getPayments = async (req, res, next) => {
   try {
     const filter = { user: req.user._id };
     if (req.query.type) filter.paymentType = req.query.type;
     if (req.query.status) filter.status = req.query.status;
 
     const payments = await Payment.find(filter)
-                                  .populate('car', 'make model year registrationNumber')
+                                  .populate('car', 'brand model year registrationNumber')
                                   .sort({ date: -1 });
     res.json({ success: true, data: payments });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    next(error);
   }
 };
 
 // @desc    Get payment stats / summary for a user
 // @route   GET /api/payments/stats
 // @access  Private
-const getPaymentStats = async (req, res) => {
+const getPaymentStats = async (req, res, next) => {
   try {
-    const payments = await Payment.find({ user: req.user._id });
-
-    const totalSpent = payments.reduce((sum, p) => sum + p.amount, 0);
-    const byType = {};
-    const TYPES = ['Service', 'Challan', 'Insurance', 'RoadTax', 'Other'];
-    TYPES.forEach(t => {
-      byType[t] = payments.filter(p => p.paymentType === t)
-                          .reduce((s, p) => s + p.amount, 0);
-    });
-
-    const thisMonth = new Date();
-    thisMonth.setDate(1); thisMonth.setHours(0, 0, 0, 0);
-    const monthlySpent = payments
-      .filter(p => new Date(p.date) >= thisMonth)
-      .reduce((s, p) => s + p.amount, 0);
-
-    res.json({
-      success: true,
-      data: { totalSpent, byType, monthlySpent, count: payments.length }
-    });
+    const now = new Date(Date.now() + 330 * 60000);
+    const boundary = offset => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1) - 330 * 60000);
+    const paid = { $eq: ['$status', 'completed'] };
+    const paise = { $round: [{ $multiply: ['$amount', 100] }, 0] };
+    const groups = await Payment.aggregate([
+      { $match: { user: req.user._id } },
+      { $group: {
+        _id: '$paymentType', count: { $sum: 1 },
+        total: { $sum: { $cond: [paid, paise, 0] } },
+        month: { $sum: { $cond: [{ $and: [paid, { $gte: ['$date', boundary(0)] }, { $lt: ['$date', boundary(1)] }] }, paise, 0] } },
+      } },
+    ]);
+    const sum = key => groups.reduce((total, row) => total + row[key], 0);
+    const byType = Object.fromEntries(Payment.schema.path('paymentType').enumValues.map(type => [type, 0]));
+    for (const row of groups) byType[row._id] = row.total / 100;
+    res.json({ success: true, data: { byType, totalSpent: sum('total') / 100, monthlySpent: sum('month') / 100, count: sum('count') } });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    next(error);
   }
 };
 
 // @desc    Add a payment record
 // @route   POST /api/payments
 // @access  Private
-const addPayment = async (req, res) => {
+const addPayment = async (req, res, next) => {
   try {
     const { carId, amount, currency, paymentType, status, transactionId, note, date } = req.body;
 
+    if (!['string', 'number'].includes(typeof amount) || !/^\d{1,10}(?:\.\d{1,2})?$/.test(String(amount)) ||
+        Number(amount) <= 0 || (currency && currency !== 'INR') || (date && !Number.isFinite(Date.parse(date)))) {
+      return res.status(400).json({ message: 'Enter a positive INR amount with up to two decimal places and a valid date.' });
+    }
     if (carId) {
       const car = await Car.findById(carId);
       if (!car || car.user.toString() !== req.user._id.toString()) {
@@ -75,17 +75,17 @@ const addPayment = async (req, res) => {
       date: date ? new Date(date) : new Date()
     });
 
-    const populated = await payment.populate('car', 'make model year registrationNumber');
+    const populated = await payment.populate('car', 'brand model year registrationNumber');
     res.status(201).json({ success: true, data: populated });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    next(error);
   }
 };
 
 // @desc    Delete a payment record
 // @route   DELETE /api/payments/:id
 // @access  Private
-const deletePayment = async (req, res) => {
+const deletePayment = async (req, res, next) => {
   try {
     const payment = await Payment.findById(req.params.id);
     if (!payment) return res.status(404).json({ success: false, message: 'Payment not found' });
@@ -95,7 +95,7 @@ const deletePayment = async (req, res) => {
     await payment.deleteOne();
     res.json({ success: true, message: 'Payment deleted' });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    next(error);
   }
 };
 
