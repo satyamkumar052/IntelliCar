@@ -13,7 +13,8 @@ const Chatbot = () => {
   const messagesEndRef = useRef(null);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const list = messagesEndRef.current?.parentElement;
+    if (list) list.scrollTop = list.scrollHeight;
   };
 
   useEffect(() => {
@@ -22,7 +23,7 @@ const Chatbot = () => {
 
   const handleSend = async (e) => {
     e.preventDefault();
-    if (!input.trim()) return;
+    if (loading || !input.trim()) return;
 
     const userMsg = input;
     setMessages(prev => [...prev, { sender: 'user', text: userMsg }]);
@@ -40,7 +41,7 @@ const Chatbot = () => {
           setMessages(prev => [...prev, { sender: 'bot', text: "Error: " + data.error }]);
       }
     } catch (err) {
-      setMessages(prev => [...prev, { sender: 'bot', text: "Systems offline. Cannot reach chat endpoint." }]);
+      setMessages(prev => [...prev, { sender: 'bot', text: err.response?.data?.error || "Could not reach IntelliBot. Please try again." }]);
     } finally {
        setLoading(false);
     }
@@ -54,18 +55,18 @@ const Chatbot = () => {
         </div>
         <div>
           <h1 className="text-2xl font-heading font-bold text-white">IntelliBot</h1>
-          <p className="text-xs text-secondary tracking-widest uppercase">NLP Processing Active</p>
+          <p className="text-xs text-secondary tracking-widest uppercase">Car assistant</p>
         </div>
       </div>
 
       <div className="flex-grow glass-card p-6 overflow-y-auto mb-6 flex flex-col gap-4 border border-outline-variant/10">
         {messages.map((msg, i) => (
           <div key={i} className={`flex w-full ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[75%] rounded-2xl p-4 flex gap-3 ${msg.sender === 'user' ? 'bg-primary-gradient text-white rounded-br-none' : 'bg-surface-container-highest text-gray-200 border border-outline-variant/10 rounded-bl-none'}`}>
+            <div className={`max-w-[75%] rounded-2xl p-4 flex gap-3 ${msg.sender === 'user' ? 'bg-primary-gradient text-black rounded-br-none' : 'bg-surface-container-highest text-gray-200 border border-outline-variant/10 rounded-bl-none'}`}>
               <div className="shrink-0 mt-0.5">
                 {msg.sender === 'user' ? <User size={16} /> : <Bot size={16} className="text-primary" />}
               </div>
-              <p className="text-sm leading-relaxed">{msg.text}</p>
+              <p className="text-sm leading-relaxed break-words min-w-0">{msg.text}</p>
             </div>
           </div>
         ))}
@@ -83,14 +84,14 @@ const Chatbot = () => {
 
       <form onSubmit={handleSend} className="relative mt-auto">
         <input 
-          style={{color:"#2C3041",fontWeight:"600"}}
+          maxLength={4000} aria-label="Your question"
           type="text" 
           value={input}
           onChange={e => setInput(e.target.value)}
           placeholder="Ask a question..."
           className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-full py-4 pl-6 pr-16 text-white placeholder-gray-500 focus:outline-none focus:border-primary transition-colors focus:ring-1 focus:ring-primary shadow-glow"
         />
-        <button type="submit" disabled={loading} className="absolute right-2 top-2 p-2 rounded-full bg-primary text-surface-lowest hover:bg-primary-container transition-colors disabled:opacity-50">
+        <button aria-label="Send" type="submit" disabled={loading} className="absolute right-2 top-2 p-2 rounded-full bg-primary text-surface-lowest hover:bg-primary-container transition-colors disabled:opacity-50">
           <Send size={20} />
         </button>
       </form>
