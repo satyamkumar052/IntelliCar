@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import api from '../api';
+import api, { socketUrl } from '../api';
 import { Loader2, MessageSquarePlus, MessageCircle, User as UserIcon, Calendar, CheckCircle } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { io } from 'socket.io-client';
@@ -8,7 +8,7 @@ import { io } from 'socket.io-client';
 const Forum = () => {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
-  
+
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState({ title: '', content: '', tags: '' });
   const [submitting, setSubmitting] = useState(false);
@@ -16,9 +16,7 @@ const Forum = () => {
   useEffect(() => {
     fetchPosts();
 
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-    const socketUrl = apiUrl.endsWith('/api') ? apiUrl.slice(0, -4) : apiUrl;
-    const socket = io(socketUrl);
+    const socket = io(socketUrl, { auth: { token: localStorage.getItem('token') } });
 
     socket.on('new_discussion', (payload) => {
         setPosts(prevPosts => {
@@ -29,7 +27,7 @@ const Forum = () => {
     });
 
     socket.on('discussion_resolved', (payload) => {
-        setPosts(prevPosts => prevPosts.map(p => 
+        setPosts(prevPosts => prevPosts.map(p =>
             p._id === payload.discussionId ? { ...p, isResolved: true } : p
         ));
     });
@@ -66,7 +64,7 @@ const Forum = () => {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const tagsArray = formData.tags.split(',').map(tag => tag.trim()).filter(tag => tag);
+      const tagsArray = [...new Set(formData.tags.split(',').map(tag => tag.trim()).filter(Boolean))];
       await api.post('/forum', { ...formData, tags: tagsArray });
       setShowForm(false);
       setFormData({ title: '', content: '', tags: '' });
@@ -97,25 +95,25 @@ const Forum = () => {
         <div className="glass-card p-6 mb-8 transform origin-top animate-in fade-in slide-in-from-top-4 duration-300">
           <h2 className="text-xl font-heading font-semibold text-white mb-4">Start a Discussion</h2>
           <form onSubmit={handleCreatePost} className="flex flex-col gap-4">
-            <input 
-              className="input-glow w-full" 
-              placeholder="Title (e.g. Engine making whining noise when accelerating)" 
-              required 
-              value={formData.title} 
-              onChange={e => setFormData({ ...formData, title: e.target.value })} 
+            <input
+              className="input-glow w-full"
+              aria-label="Discussion title" maxLength={150} placeholder="Title (e.g. Engine making whining noise when accelerating)"
+              required
+              value={formData.title}
+              onChange={e => setFormData({ ...formData, title: e.target.value })}
             />
-            <textarea 
-              className="input-glow w-full min-h-[120px] resize-y" 
-              placeholder="Describe your issue or question in detail..." 
-              required 
-              value={formData.content} 
-              onChange={e => setFormData({ ...formData, content: e.target.value })} 
+            <textarea
+              className="input-glow w-full min-h-[120px] resize-y"
+              aria-label="Discussion details" maxLength={8000} placeholder="Describe your issue or question in detail..."
+              required
+              value={formData.content}
+              onChange={e => setFormData({ ...formData, content: e.target.value })}
             />
-            <input 
-              className="input-glow w-full" 
-              placeholder="Tags (comma separated, e.g. engine, noise, maintenance)" 
-              value={formData.tags} 
-              onChange={e => setFormData({ ...formData, tags: e.target.value })} 
+            <input
+              className="input-glow w-full"
+              aria-label="Tags" maxLength={240} placeholder="Tags (comma separated, e.g. engine, noise, maintenance)"
+              value={formData.tags}
+              onChange={e => setFormData({ ...formData, tags: e.target.value })}
             />
             <div className="flex justify-end">
               <button disabled={submitting} type="submit" className="btn-primary px-8">
@@ -140,7 +138,7 @@ const Forum = () => {
           posts.map(post => (
             <Link key={post._id} to={`/forum/${post._id}`} className="block no-underline">
               <div className="glass-card p-5 border-l-4 border-transparent hover:border-primary transition-all group flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
-                <div className="flex-grow">
+                <div className="flex-grow min-w-0 break-words">
                   <div className="flex items-center gap-2 mb-2">
                     <h3 className="text-xl font-heading font-bold text-white group-hover:text-primary transition-colors">{post.title}</h3>
                     {post.isResolved && (
@@ -150,12 +148,12 @@ const Forum = () => {
                     )}
                   </div>
                   <p className="text-sm text-secondary line-clamp-2 mb-3 max-w-4xl">{post.content}</p>
-                  
+
                   <div className="flex flex-wrap items-center gap-4 text-xs text-secondary/80">
                     <span className="flex items-center gap-1.5"><UserIcon size={14} /> {post.author?.name || 'Unknown User'}</span>
                     <span className="flex items-center gap-1.5"><Calendar size={14} /> {new Date(post.createdAt).toLocaleDateString()}</span>
                     {post.tags && post.tags.length > 0 && (
-                      <div className="flex gap-2 ml-auto sm:ml-0">
+                      <div className="flex flex-wrap gap-2 ml-auto sm:ml-0 break-all">
                         {post.tags.map(tag => (
                           <span key={tag} className="bg-sky-500/10 text-sky-400 px-2 py-0.5 rounded-full text-[10px] border border-sky-500/20 font-semibold tracking-wider uppercase">
                             {tag}
@@ -165,7 +163,7 @@ const Forum = () => {
                     )}
                   </div>
                 </div>
-                
+
                 <div className="flex items-center gap-2 bg-surface-lowest px-4 py-3 rounded-xl border border-white/5 shrink-0 w-full sm:w-auto mt-2 sm:mt-0 justify-between sm:justify-start">
                    <div className="flex items-center gap-2">
                      <MessageCircle size={18} className="text-slate-400" />

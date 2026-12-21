@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import api from '../api';
+import api, { socketUrl } from '../api';
 import { Loader2, ArrowLeft, User as UserIcon, Calendar, Reply, MessageCircle, CheckCircle, AlertTriangle, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { io } from 'socket.io-client';
@@ -15,12 +15,22 @@ const DiscussionDetail = () => {
   const [submitting, setSubmitting] = useState(false);
   const [showResolveModal, setShowResolveModal] = useState(false);
 
+  const fetchThread = useCallback(async () => {
+    try {
+      const res = await api.get(`/forum/${id}`);
+      setData(res.data.data);
+    } catch (err) {
+      console.error(err);
+      toast.error('Failed to load discussion.');
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
   useEffect(() => {
     fetchThread();
 
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-    const socketUrl = apiUrl.endsWith('/api') ? apiUrl.slice(0, -4) : apiUrl;
-    const socket = io(socketUrl);
+    const socket = io(socketUrl, { auth: { token: localStorage.getItem('token') } });
 
     socket.on('new_reply', (payload) => {
       if (payload.discussionId === id) {
@@ -51,19 +61,7 @@ const DiscussionDetail = () => {
     return () => {
       socket.disconnect();
     };
-  }, [id]);
-
-  const fetchThread = async () => {
-    try {
-      const res = await api.get(`/forum/${id}`);
-      setData(res.data.data);
-    } catch (err) {
-      console.error(err);
-      toast.error('Failed to load discussion.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [id, fetchThread]);
 
   const handleAddReply = async (e) => {
     e.preventDefault();
@@ -151,7 +149,7 @@ const DiscussionDetail = () => {
             No replies yet. Start the conversation!
           </div>
         ) : (
-          replies.map((reply, idx) => {
+          replies.map((reply) => {
             const isOwnReply = user && (reply.author?._id === user._id);
             return (
               <div key={reply._id} className={`flex ${isOwnReply ? 'justify-end' : 'justify-start'}`}>
@@ -191,7 +189,7 @@ const DiscussionDetail = () => {
           <form onSubmit={handleAddReply} className="relative z-10">
             <textarea 
               className="input-glow w-full min-h-[100px] resize-y mb-4" 
-              placeholder="Write your advice or comment here..."
+              aria-label="Your reply" maxLength={8000} placeholder="Write your advice or comment here..."
               value={replyContent}
               onChange={e => setReplyContent(e.target.value)}
               required
