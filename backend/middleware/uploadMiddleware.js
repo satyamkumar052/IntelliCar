@@ -1,37 +1,42 @@
 import multer from 'multer';
-import path from 'path';
-import os from 'os';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { open } from 'node:fs/promises';
+import { prepareUploads } from '../utils/files.js';
 
-// Configure multer storage
-const storage = multer.diskStorage({
-  destination(req, file, cb) {
-    // Save to local uploads folder
-    cb(null, 'uploads/');
-  },
-  filename(req, file, cb) {
-    cb(null, `${file.fieldname}-${Date.now()}${path.extname(file.originalname)}`);
-  }
-});
+const formats = {
+  '.jpg': ['image/jpeg', 'ffd8ff'],
+  '.jpeg': ['image/jpeg', 'ffd8ff'],
+  '.png': ['image/png', '89504e470d0a1a0a'],
+  '.pdf': ['application/pdf', '255044462d'],
+};
+const extension = file => path.extname(file.originalname).toLowerCase();
 
-// Check file type
-function checkFileType(file, cb) {
-  const filetypes = /jpeg|jpg|png|pdf/;
-  const extname = filetypes.test(path.extname(file.originalname).toLowerCase());
-  const mimetype = filetypes.test(file.mimetype);
-
-  if (extname && mimetype) {
-    return cb(null, true);
-  } else {
-    cb('Images and PDFs only!');
+export async function matchesFormat(file) {
+  const handle = await open(file.path, 'r');
+  try {
+    const bytes = Buffer.alloc(8);
+    await handle.read(bytes);
+    return bytes.toString('hex').startsWith(formats[extension(file)][1]);
+  } finally {
+    await handle.close();
   }
 }
 
-const upload = multer({
-  storage,
-  limits: { fileSize: 5000000 }, // 5 MB
-  fileFilter: function (req, file, cb) {
-    checkFileType(file, cb);
-  }
+export default multer({
+  storage: multer.diskStorage({
+    destination(req, file, done) {
+      prepareUploads().then(dir => done(null, dir), done);
+    },
+    filename(req, file, done) {
+      done(null, randomUUID() + extension(file));
+    },
+  }),
+  limits: { fileSize: 5_000_001, files: 1, fields: 3, fieldSize: 256, parts: 5 },
+  fileFilter(req, file, done) {
+    if (formats[extension(file)]?.[0] !== file.mimetype) {
+      return done(Object.assign(new Error('Invalid format'), { code: 'INVALID_UPLOAD' }));
+    }
+    done(null, true);
+  },
 });
-
-export default upload;

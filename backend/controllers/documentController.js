@@ -1,134 +1,118 @@
+import fs from 'node:fs';
+import axios from 'axios';
+import FormData from 'form-data';
 import Document from '../models/Document.js';
 import Car from '../models/Car.js';
 import Reminder from '../models/Reminder.js';
-import fs from 'fs';
-import axios from 'axios';
-import FormData from 'form-data';
+import { matchesFormat } from '../middleware/uploadMiddleware.js';
+import { localFile, removeFile } from '../utils/files.js';
+import { parseDate, statusFor } from '../utils/dates.js';
 
-// @desc    Upload document and trigger OCR
-// @route   POST /api/documents/:carId
-// @access  Private
-export const uploadDocument = async (req, res) => {
+function publicRecord(doc) {
+  const { _id, car, docType, expiryDate, issueDate, status } = doc;
+  return { _id, car, docType, expiryDate, issueDate, status };
+}
+
+async function scan(file) {
+  if (file.mimetype === 'application/pdf') return {};
+  const form = new FormData();
+  form.append('file', fs.createReadStream(file.path), { filename: file.filename });
   try {
-    const carId = req.params.carId;
-    const car = await Car.findById(carId);
-
-    if (!car) {
-      if (req.file) fs.unlinkSync(req.file.path);
-      return res.status(404).json({ success: false, message: 'Car not found' });
-    }
-
-    if (car.user.toString() !== req.user._id.toString()) {
-      if (req.file) fs.unlinkSync(req.file.path);
-      return res.status(401).json({ success: false, message: 'Not authorized' });
-    }
-
-    if (!req.file) {
-      return res.status(400).json({ success: false, message: 'Please upload a file' });
-    }
-
-    // Attempt OCR from AI Microservice
-    let ocrResult = null;
-    try {
-      // Create FormData to send file to python microservice
-      const formData = new FormData();
-      formData.append('file', fs.createReadStream(req.file.path), { filename: req.file.originalname });
-
-      const aiUrl = process.env.AI_SERVICE_URL || 'http://localhost:8000';
-      const ocrResponse = await axios.post(`${aiUrl}/api/ocr`, formData, {
-        headers: {
-          ...formData.getHeaders()
-        }
-      });
-      ocrResult = ocrResponse.data;
-    } catch (ocrError) {
-      console.error('OCR Error:', ocrError.message);
-      // We continue even if OCR fails, user can manually input later
-    }
-
-    // Use local file path for fileUrl
-    let fileUrl = `/uploads/${req.file.filename}`;
-
-    // Create Document record
-    // Use OCR data if available, otherwise defaults/body data
-    let expiryDate = new Date();
-    expiryDate.setFullYear(expiryDate.getFullYear() + 1); // Default +1 year if no OCR
-
-    const docType = (ocrResult && ocrResult.docType) ? ocrResult.docType : (req.body.docType || 'Other');
-    if (ocrResult && ocrResult.expiryDate) {
-      expiryDate = new Date(ocrResult.expiryDate);
-    }
-
-    const document = await Document.create({
-      user: req.user._id,
-      car: carId,
-      docType: docType,
-      fileUrl: fileUrl,
-      issueDate: ocrResult?.issueDate ? new Date(ocrResult.issueDate) : null,
-      expiryDate: expiryDate,
-      extractedText: ocrResult?.rawText || '',
-      status: 'valid'
+    const url = process.env.AI_SERVICE_URL || 'http://127.0.0.1:8000';
+    const { data } = await axios.post(url + '/api/ocr', form, {
+      headers: form.getHeaders(), timeout: 12000, maxRedirects: 0,
     });
-
-    // Create reminder if expiring within 30 days
-    const daysUntil = document.daysUntilExpiry;
-    if (daysUntil !== null && daysUntil <= 30 && daysUntil > 0) {
-      await Reminder.create({
-        user: req.user._id,
-        document: document._id,
-        car: carId,
-        title: `${docType} Renewal Due`,
-        description: `Your ${docType} for ${car.registrationNumber} is expiring in ${daysUntil} days.`,
-        dueDate: expiryDate
-      });
-      document.status = 'expiring_soon';
-      await document.save();
-    } else if (daysUntil !== null && daysUntil <= 0) {
-      document.status = 'expired';
-      await document.save();
-    }
-
-    res.status(201).json({ success: true, data: document });
-  } catch (error) {
-    if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
-    res.status(500).json({ success: false, message: error.message });
+    return data || {};
+  } catch {
+    return {};
   }
-};
+}
 
-// @desc    Get documents for a car
-// @route   GET /api/documents/:carId
-// @access  Private
-export const getDocuments = async (req, res) => {
+export async function uploadDocument(req, res, next) {
+  if (!req.file) return res.status(400).json({ message: 'Choose a document to upload.' });
+  const fileUrl = '/uploads/' + req.file.filename;
+  const user = req.user._id;
+  const car = req.params.carId;
+  let saved = false;
   try {
-    const documents = await Document.find({ user: req.user._id, car: req.params.carId });
-    res.json({ success: true, data: documents });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-};
+    if (!await Car.exists({ _id: car, user })) return res.status(404).json({ message: 'Car not found.' });
+    if (req.file.size > 5000000 || !await matchesFormat(req.file)) {
+      return res.status(400).json({ message: 'The file does not match its format or exceeds 5 MB.' });
+    }
+    const manual = parseDate(req.body.expiryDate);
+    if (req.body.expiryDate && !manual) return res.status(400).json({ message: 'Enter a valid expiry date.' });
+    const ocr = manual && req.body.docType ? {} : await scan(req.file);
+    const docType = req.body.docType || ocr.docType || 'Other';
+    const expiryDate = manual || parseDate(ocr.expiryDate);
+    const document = await Document.create({
+      user, car, docType, fileUrl, expiryDate, issueDate: parseDate(ocr.issueDate),
+      status: statusFor(expiryDate), extractedText: ocr.rawText?.slice(0, 500),
+    });
+    saved = true;
+    if (!await Car.exists({ _id: car, user })) {
+      await document.deleteOne();
+      saved = false;
+      return res.status(404).json({ message: 'Car removed during upload.' });
+    }
+    if (document.status === 'expiring_soon') {
+      await Reminder.updateOne({ user, document: document._id, kind: 'expiry' }, {
+        $setOnInsert: { car, title: docType + ' renewal', dueDate: expiryDate },
+      }, { upsert: true }).catch(() => console.error('Could not schedule reminder, retrying on daily check.'));
+    }
+    res.status(201).json({ success: true, data: publicRecord(document) });
+  } catch (error) { next(error); }
+  finally { if (!saved) await removeFile(fileUrl); }
+}
 
-// @desc    Delete document
-// @route   DELETE /api/documents/:id
-// @access  Private
-export const deleteDocument = async (req, res) => {
+export async function getDocuments(req, res, next) {
   try {
-    const document = await Document.findById(req.params.id);
+    const filter = { user: req.user._id };
+    if (req.params.carId) filter.car = req.params.carId;
+    const fields = filter.car ? '-fileUrl -extractedText' : 'docType expiryDate car';
+    const docs = await Document.find(filter).select(fields).sort({ createdAt: -1 }).lean();
+    for (const doc of docs) doc.status = statusFor(doc.expiryDate);
+    res.json({ success: true, data: docs });
+  } catch (error) { next(error); }
+}
 
-    if (!document) {
-      return res.status(404).json({ success: false, message: 'Document not found' });
+export async function getFile(req, res, next) {
+  try {
+    const doc = await Document.findOne({ _id: req.params.id, user: req.user._id }).select('fileUrl');
+    const file = doc && localFile(doc.fileUrl);
+    if (!file) return res.status(404).json({ message: 'Document not found.' });
+    res.set('Cache-Control', 'private, no-store');
+    res.sendFile(file, error => {
+      if (!error) return;
+      if (error.code === 'ENOENT' && !res.headersSent) return res.status(404).json({ message: 'File not found.' });
+      next(error);
+    });
+  } catch (error) { next(error); }
+}
+
+export async function updateExpiry(req, res, next) {
+  try {
+    const expiryDate = parseDate(req.body.expiryDate);
+    if (!expiryDate) return res.status(400).json({ message: 'Enter a valid expiry date.' });
+    const user = req.user._id;
+    const doc = await Document.findOneAndUpdate({ _id: req.params.id, user },
+      { expiryDate, status: statusFor(expiryDate) }, { returnDocument: 'after' });
+    if (!doc) return res.status(404).json({ message: 'Document not found.' });
+    const auto = { document: doc._id, user, kind: 'expiry' };
+    if (doc.status === 'expiring_soon') {
+      await Reminder.updateOne(auto, { car: doc.car, title: doc.docType + ' renewal', dueDate: expiryDate, isRead: false }, { upsert: true });
+    } else {
+      await Reminder.deleteMany(auto);
     }
+    res.json({ success: true, data: publicRecord(doc) });
+  } catch (error) { next(error); }
+}
 
-    if (document.user.toString() !== req.user._id.toString()) {
-      return res.status(401).json({ success: false, message: 'Not authorized' });
-    }
-
-    await document.deleteOne();
-    // Also delete associated reminders
-    await Reminder.deleteMany({ document: req.params.id });
-
-    res.json({ success: true, data: {} });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-};
-
+export async function deleteDocument(req, res, next) {
+  try {
+    const user = req.user._id;
+    const doc = await Document.findOneAndDelete({ _id: req.params.id, user });
+    if (!doc) return res.status(404).json({ message: 'Document not found.' });
+    await Promise.all([removeFile(doc.fileUrl), Reminder.deleteMany({ user, document: doc._id })]);
+    res.json({ success: true });
+  } catch (error) { next(error); }
+}

@@ -1,14 +1,14 @@
 import express from 'express';
-const router = express.Router();
-import { uploadDocument, getDocuments, deleteDocument } from '../controllers/documentController.js';
+import { uploadDocument, getDocuments, getFile, updateExpiry, deleteDocument } from '../controllers/documentController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import upload from '../middleware/uploadMiddleware.js';
 
-router.route('/:carId')
-  .get(protect, getDocuments)
-  .post(protect, upload.single('file'), uploadDocument);
-
-router.route('/:id')
-  .delete(protect, deleteDocument);
-
+const router = express.Router();
+router.use(protect);
+router.get('/', getDocuments);
+router.get('/:id/file', getFile);
+router.get('/:carId', getDocuments);
+router.post('/:carId', upload.single('file'), uploadDocument);
+router.patch('/:id', updateExpiry);
+router.delete('/:id', deleteDocument);
 export default router;

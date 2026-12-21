@@ -1,3 +1,4 @@
+import { daysLeft } from '../utils/dates.js';
 import mongoose from "mongoose";
 
 const documentSchema = new mongoose.Schema(
@@ -20,13 +21,13 @@ const documentSchema = new mongoose.Schema(
                 "Other",
             ],
         },
-        fileUrl: { type: String, required: true }, // Cloudinary URL
+        fileUrl: { type: String, required: true },
         issueDate: { type: Date },
-        expiryDate: { type: Date, required: true },
+        expiryDate: { type: Date, default: null },
         status: {
             type: String,
-            enum: ["valid", "expiring_soon", "expired"],
-            default: "valid",
+            enum: ["valid", "expiring_soon", "expired", "unknown"],
+            default: "unknown",
         },
         extractedText: { type: String }, // from OCR
     },
@@ -38,10 +39,7 @@ const documentSchema = new mongoose.Schema(
 );
 
 documentSchema.virtual("daysUntilExpiry").get(function () {
-    if (!this.expiryDate) return null;
-    const now = new Date();
-    const diffTime = this.expiryDate - now;
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return daysLeft(this.expiryDate);
 });
 
 documentSchema.index({ user: 1, car: 1 });
