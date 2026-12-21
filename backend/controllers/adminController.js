@@ -1,5 +1,9 @@
 import User from '../models/User.js';
 import Document from '../models/Document.js';
+import Reminder from '../models/Reminder.js';
+import Payment from '../models/Payment.js';
+import Thread from '../models/thread.model.js';
+import { removeFile } from '../utils/files.js';
 import Car from '../models/Car.js';
 
 // @desc    Get all users
@@ -63,7 +67,9 @@ export const deleteUser = async (req, res) => {
 
     // Delete associated data
     await Car.deleteMany({ user: user._id });
-    await Document.deleteMany({ user: user._id });
+    const filter = { user: user._id };
+    for await (const doc of Document.find(filter).select('fileUrl').cursor()) await removeFile(doc.fileUrl);
+    await Promise.all([Document, Reminder, Payment, Thread].map(model => model.deleteMany(filter)));
 
     await user.deleteOne();
     res.json({ success: true, message: 'User removed' });
@@ -71,4 +77,3 @@ export const deleteUser = async (req, res) => {
     res.status(500).json({ success: false, message: error.message });
   }
 };
-
