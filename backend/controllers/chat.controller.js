@@ -7,52 +7,58 @@ export const sendMessage = async (req, res) => {
     try {
         const { threadId, message } = req.body;
 
-        if (!message) {
-            return res.status(400).json({ success: false, error: "Message is required" });
+        if (typeof message !== 'string' || !message.trim() || message.length > 4000 || (threadId != null && typeof threadId !== 'string')) {
+            return res.status(400).json({ success: false, error: "Use a message of 1 to 4,000 characters." });
         }
 
         let thread;
         if (threadId) {
             // Find existing thread
-            thread = await Thread.findOne({ threadId });
+            thread = await Thread.findOne({ threadId, user: req.user._id }).slice('messages', -24);
             if (!thread) {
                 return res.status(404).json({ success: false, error: "Thread not found" });
             }
         } else {
             // Create anew thread if not provided
-            const newThreadId = `thread_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-            thread = new Thread({ threadId: newThreadId, messages: [] });
+            const newThreadId = crypto.randomUUID();
+            thread = new Thread({ user: req.user._id, threadId: newThreadId, messages: [] });
         }
 
         // Add user message
         thread.messages.push({ role: "user", content: message });
 
         // Get AI response
-        const aiResponse = await getGeminiResponse(thread.messages);
+        const aiResponse = await getGeminiResponse(thread.messages.slice(-24));
 
         // Add AI response as assistant
         thread.messages.push({ role: "assistant", content: aiResponse });
         thread.updatedAt = Date.now();
 
-        // Save thread in database
-        await thread.save();
+        // Atomically append both turns without overwriting concurrent messages.
+        if (thread.isNew) {
+            await thread.save();
+        } else {
+            await Thread.updateOne({ _id: thread._id, user: req.user._id }, {
+                $push: { messages: { $each: thread.messages.slice(-2), $slice: -200 } },
+                $set: { updatedAt: thread.updatedAt }
+            });
+        }
 
         res.status(200).json({ 
             success: true,
             threadId: thread.threadId, 
-            response: aiResponse,
-            messages: thread.messages 
+            response: aiResponse
         });
 
     } catch (error) {
-        console.error("Chat Error:", error.message);
+        console.error('Chat service unavailable:', error.name);
         
-        let errorMessage = "Internal Server Error";
+        let errorMessage = "Chat is temporarily unavailable. Please try again later.";
         if (error.message.includes('429') || error.message.includes('quota') || error.message.includes('RESOURCE_EXHAUSTED')) {
             errorMessage = "The AI is currently receiving too many requests (Free Tier Limit). Please wait about a minute and try again.";
         }
 
-        res.status(500).json({ success: false, error: errorMessage, details: error.message });
+        res.status(503).json({ success: false, error: errorMessage });
     }
 };
 
@@ -61,7 +67,7 @@ export const sendMessage = async (req, res) => {
 export const getThread = async (req, res) => {
     try {
         const { threadId } = req.params;
-        const thread = await Thread.findOne({ threadId });
+        const thread = await Thread.findOne({ threadId, user: req.user._id });
         
         if (!thread) {
             return res.status(404).json({ success: false, error: "Thread not found" });

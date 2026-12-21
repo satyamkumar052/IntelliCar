@@ -1,12 +1,15 @@
 import { GoogleGenAI } from "@google/genai";
-import dotenv from 'dotenv';
-dotenv.config();
+import axios from 'axios';
 
-const ai = new GoogleGenAI({
-    apiKey: process.env.GENAI_API_KEY,
-});
-
+let ai;
 const getGeminiResponse = async (messages) => {
+    if (!process.env.GENAI_API_KEY) {
+        const endpoint = process.env.AI_SERVICE_URL || 'http://127.0.0.1:8000';
+        const res = await axios.post(endpoint + '/api/chat', { message: messages.at(-1).content }, { timeout: 10000 });
+        if (!res.data?.reply) throw new Error('No reply');
+        return res.data.reply;
+    }
+    ai ??= new GoogleGenAI({ apiKey: process.env.GENAI_API_KEY, httpOptions: { timeout: 20000 } });
     try {
         // Map our internal database format to Gemini's expected format
         const formattedHistory = messages.map(msg => ({
