@@ -1,56 +1,32 @@
-import pandas as pd
-import numpy as np
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.pipeline import Pipeline
-from sklearn.compose import ColumnTransformer
-from sklearn.preprocessing import StandardScaler, OneHotEncoder
+"""Build a nearest-neighbour index of the car catalog for preference matching."""
+from pathlib import Path
+
 import joblib
-import os
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.neighbors import NearestNeighbors
+from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
 
-print("Training Car Recommendation Model...")
 
-# Load dataset
-data_path = os.path.join(os.path.dirname(__file__), 'data', 'cars_dataset.csv')
-if not os.path.exists(data_path):
-    print(f"Error: Dataset not found at {data_path}")
-    exit(1)
-
-df = pd.read_csv(data_path)
-
-# Create a composite target label (combining brand and model)
-df['car'] = df['brand'] + ' ' + df['model']
-
-X = df[['purpose', 'budget_range', 'fuel_type', 'seating']]
-y = df['car']
-
-# Preprocessing pipeline
-categorical_features = ['purpose', 'budget_range', 'fuel_type']
-numeric_features = ['seating']
-
-preprocessor = ColumnTransformer(
-    transformers=[
-        ('num', StandardScaler(), numeric_features),
-        ('cat', OneHotEncoder(handle_unknown='ignore'), categorical_features)
+def train():
+    root = Path(__file__).resolve().parent
+    catalog = pd.read_csv(root / "data" / "cars_dataset.csv")
+    if catalog.empty or catalog.isna().any().any():
+        raise ValueError("The car catalog must have complete rows.")
+    attributes = ColumnTransformer([
+        ("category", OneHotEncoder(handle_unknown="ignore"), ["purpose", "fuel_type"]),
+        ("budget", OrdinalEncoder(categories=[["Low", "Medium", "High"]]), ["budget_range"]),
+        ("capacity", StandardScaler(), ["seating"]),
     ])
+    features = attributes.fit_transform(catalog)
+    neighbors = NearestNeighbors(metric="euclidean", algorithm="brute").fit(features)
+    directory = root / "trained"
+    directory.mkdir(exist_ok=True)
+    temp = directory / "catalog.tmp"
+    joblib.dump((attributes, neighbors, catalog), temp)
+    temp.replace(directory / "catalog.joblib")
+    print(f"Indexed {len(catalog)} cars.")
 
-# We use RandomForestClassifier to output probabilities for top 5 recommendations
-model = Pipeline(steps=[
-    ('preprocessor', preprocessor),
-    ('classifier', RandomForestClassifier(n_estimators=100, random_state=42))
-])
 
-# Train
-model.fit(X, y)
-
-# Ensure models directory exists
-model_dir = os.path.join(os.path.dirname(__file__), 'models')
-os.makedirs(model_dir, exist_ok=True)
-
-# Save model
-model_path = os.path.join(model_dir, 'car_recommender.pkl')
-joblib.dump(model, model_path)
-print(f"Model successfully saved to {model_path}")
-
-# Save the original dataframe for reverse lookup of car details like price and rating
-df_path = os.path.join(model_dir, 'car_metadata.pkl')
-joblib.dump(df, df_path)
+if __name__ == "__main__":
+    train()
