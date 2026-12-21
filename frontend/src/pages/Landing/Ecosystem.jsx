@@ -1,76 +1,72 @@
-import React from 'react';
-import { Car, FileText, Bell, MapPin, MessageSquare, Wallet, Users } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, ArrowUpRight, BellRing, CarFront, ChevronDown, ChevronUp, Files, MapPin, MessagesSquare, Sparkles, Wallet, Bot } from 'lucide-react';
+import Dialog from '../../components/Dialog';
 
-const Ecosystem = () => {
-    return (
-        <section id="features" className="py-20 bg-surface-container-lowest px-6 relative">
-            <div className="absolute inset-0 bg-[linear-gradient(to_right,#161b2b_1px,transparent_1px),linear-gradient(to_bottom,#161b2b_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] opacity-20"></div>
-            <div className="max-w-7xl mx-auto relative z-10">
-                <div className="text-center mb-16" data-aos="fade-up">
-                    <h2 className="text-4xl font-heading font-bold mb-4 text-white">Ecosystem Features</h2>
-                    <div className="h-1 w-24 bg-primary-gradient mx-auto rounded-full"></div>
-                </div>
+const features = [
+  { title: 'Digital Garage', icon: CarFront, route: '/my-cars',
+    copy: 'Keep all your cars and their details in one place.',
+    example: [['Honda City', '2023'], ['Tata Nexon', '2021']] },
+  { title: 'Document Vault', icon: Files, route: '/documents',
+    copy: 'Store registration, insurance, and service records for each car.',
+    example: [['Registration certificate', 'Saved'], ['Insurance policy', 'Saved']] },
+  { title: 'Smart Reminders', icon: BellRing, route: '/documents',
+    copy: 'Get timely reminders for renewals and expiring documents.',
+    example: [['Insurance renewal', 'In 7 days'], ['PUC renewal', 'In 21 days']] },
+  { title: 'AI Car Match', icon: Sparkles, route: '/recommend',
+    copy: 'Find cars that fit your budget, lifestyle, and driving needs.',
+    example: [['Driving needs', 'Family · 5 seats'], ['Fuel preference', 'Petrol'], ['Suggested car', 'Honda City']] },
+  { title: 'Payment Tracker', icon: Wallet, route: '/payments',
+    copy: 'Track expenses by vehicle and see where your money goes.',
+    example: [['Service', '₹4,500'], ['Insurance', '₹9,200'], ['Total spent', '₹13,700']] },
+  { title: 'Location Finder', icon: MapPin, route: '/location',
+    copy: 'Search your area for service centers and transport offices.',
+    example: [['Search area', 'Pune'], ['Place type', 'Service center']] },
+  { title: 'IntelliBot', icon: Bot, route: '/chatbot',
+    copy: 'Ask questions about car ownership and using IntelliCar.',
+    example: [['You', 'Where can I save my RC?'], ['IntelliBot', 'Open Documents, select your car, then upload the RC.']] },
+  { title: 'Community Forum', icon: MessagesSquare, route: '/forum',
+    copy: 'Share tips and discuss questions with other car owners.',
+    example: [['Choosing a first car', '3 replies'], ['City driving tips', '5 replies']] },
+];
 
-                <div className="grid md:grid-cols-3 gap-5">
-                    <div className="glass-card p-6 border border-outline-variant/20 group hover:-translate-y-1 hover:border-primary/40 transition-all duration-300" data-aos="fade-up" data-aos-delay="100">
-                        <div className="w-10 h-10 rounded-md bg-surface-bright flex items-center justify-center mb-5 text-primary">
-                            <Car size={18} />
-                        </div>
-                        <h3 className="text-xl font-heading font-semibold mb-3 text-white">Car Recommendation AI</h3>
-                        <p className="text-secondary text-sm leading-relaxed">Neural network analysis to find the perfect performance vehicle based on your driving profile.</p>
-                    </div>
-
-                    <div className="glass-card p-6 border border-outline-variant/20 group hover:-translate-y-1 hover:border-primary/40 transition-all duration-300" data-aos="fade-up" data-aos-delay="200">
-                        <div className="w-10 h-10 rounded-md bg-surface-bright flex items-center justify-center mb-5 text-primary">
-                            <FileText size={18} />
-                        </div>
-                        <h3 className="text-xl font-heading font-semibold mb-3 text-white">Document Vault</h3>
-                        <p className="text-secondary text-sm leading-relaxed">Encrypted storage for insurance, registration, and service history with instant retrieval.</p>
-                    </div>
-
-                    <div className="glass-card p-6 border border-outline-variant/20 group hover:-translate-y-1 hover:border-primary/40 transition-all duration-300" data-aos="fade-up" data-aos-delay="300">
-                        <div className="w-10 h-10 rounded-md bg-surface-bright flex items-center justify-center mb-5 text-primary">
-                            <Bell size={18} />
-                        </div>
-                        <h3 className="text-xl font-heading font-semibold mb-3 text-white">Smart Reminders</h3>
-                        <p className="text-secondary text-sm leading-relaxed">Proactive alerts for all challans, renewals, and regulatory compliance checks.</p>
-                    </div>
-
-                    <div className="glass-card p-6 border border-outline-variant/20 group hover:-translate-y-1 hover:border-primary/40 transition-all duration-300" data-aos="fade-up" data-aos-delay="100">
-                        <div className="w-10 h-10 rounded-md bg-surface-bright flex items-center justify-center mb-5 text-primary">
-                            <MapPin size={18} />
-                        </div>
-                        <h3 className="text-xl font-heading font-semibold mb-3 text-white">Location Finder</h3>
-                        <p className="text-secondary text-sm leading-relaxed">Real-time GPS ecosystem to locate your car and nearby premium service hubs.</p>
-                    </div>
-
-                    <div className="glass-card p-6 border border-outline-variant/20 group hover:-translate-y-1 hover:border-primary/40 transition-all duration-300" data-aos="fade-up" data-aos-delay="200">
-                        <div className="w-10 h-10 rounded-md bg-surface-bright flex items-center justify-center mb-5 text-primary">
-                            <MessageSquare size={18} />
-                        </div>
-                        <h3 className="text-xl font-heading font-semibold mb-3 text-white">AI Chatbot</h3>
-                        <p className="text-secondary text-sm leading-relaxed">24/7 technical assistance and concierge services powered by Large Language Models.</p>
-                    </div>
-
-                    <div className="glass-card p-6 border border-outline-variant/20 group hover:-translate-y-1 hover:border-primary/40 transition-all duration-300" data-aos="fade-up" data-aos-delay="300">
-                        <div className="w-10 h-10 rounded-md bg-surface-bright flex items-center justify-center mb-5 text-primary">
-                            <Wallet size={18} />
-                        </div>
-                        <h3 className="text-xl font-heading font-semibold mb-3 text-white">Payment Tracker</h3>
-                        <p className="text-secondary text-sm leading-relaxed">Unified ledger for toll payments, fuel expenses, and maintenance costs.</p>
-                    </div>
-                    
-                    <div className="glass-card p-6 border border-outline-variant/20 group hover:-translate-y-1 hover:border-primary/40 transition-all duration-300" data-aos="fade-up" data-aos-delay="400">
-                        <div className="w-10 h-10 rounded-md bg-surface-bright flex items-center justify-center mb-5 text-primary">
-                            <Users size={18} />
-                        </div>
-                        <h3 className="text-xl font-heading font-semibold mb-3 text-white">Community Forum</h3>
-                        <p className="text-secondary text-sm leading-relaxed">Connect with verified mechanics and performance car owners to troubleshoot and share advice.</p>
-                    </div>
-                </div>
+export default function Ecosystem({ demo, setDemo }) {
+  const [all, setAll] = useState(false);
+  const feature = features[demo];
+  return (
+    <section className="wrap features" id="features" aria-label="Features">
+      <div className="feature-grid">
+        {features.slice(0, all ? features.length : 4).map((item, i) => (
+          <button key={item.title} className="feature" onClick={() => setDemo(i)} aria-haspopup="dialog">
+            <span className="feature-icon"><item.icon size={26} strokeWidth={1.8} /></span>
+            <ArrowUpRight className="corner" size={20} />
+            <strong>{item.title}</strong>
+            <span>{item.copy}</span>
+          </button>
+        ))}
+      </div>
+      <button className="more" aria-expanded={all} onClick={() => setAll(!all)}>
+        {all ? <>Show fewer features <ChevronUp size={17} /></> : <>View all features <ChevronDown size={17} /></>}
+      </button>
+      {feature && (
+        <Dialog title="IntelliCar demo" onClose={() => setDemo(null)}>
+          <p className="eyebrow">Demo · {demo + 1} / {features.length}</p>
+          <div aria-live="polite">
+            <h2>{feature.title}</h2>
+            <p>{feature.copy}</p>
+            <div className="sample">
+              <span className="flex items-center gap-2 font-semibold mb-3"><feature.icon size={18} /> Sample garage</span>
+              {feature.example.map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}
             </div>
-        </section>
-    );
-};
-
-export default Ecosystem;
+          </div>
+          <div className="flex flex-wrap gap-3 justify-between">
+            <Link className="action accent small" to={feature.route}>Try this feature <ArrowUpRight size={16} /></Link>
+            <button className="action secondary-action small" onClick={() => setDemo((demo + 1) % features.length)}>
+              {demo === features.length - 1 ? 'Restart' : 'Next'} <ArrowRight size={16} />
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </section>
+  );
+}

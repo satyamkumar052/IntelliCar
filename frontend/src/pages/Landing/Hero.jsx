@@ -1,43 +1,68 @@
-import React from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
-import carImage from '../../assets/image.png';
+import { ArrowLeft, ArrowRight, CirclePlay } from 'lucide-react';
 
-const Hero = () => {
-    return (
-        <section className="relative pt-20 pb-20 lg:pt-28 lg:pb-32 px-6">
-            <div className="max-w-7xl mx-auto flex flex-col lg:flex-row items-center gap-12">
-                <div className="lg:w-1/2" data-aos="fade-right">
-                    <h1 className="text-5xl lg:text-7xl font-bold font-heading leading-tight mb-6 mt-4">
-                        Own Smarter. <br />
-                        <span className="text-transparent bg-clip-text bg-primary-gradient">Drive Confident.</span>
-                    </h1>
-                    <p className="text-xl text-secondary mb-8 max-w-lg leading-relaxed">
-                        The premium digital ecosystem for high-performance ownership intelligence. AI-driven insights, document vaults, and proactive reminders in one seamless cockpit
-                    </p>
-                    <div className="flex gap-4">
-                        <Link to="/register" className="btn-primary flex items-center gap-2">
-                            Start Engine <ChevronRight size={18} />
-                        </Link>
-                        <Link to="/login" className="btn-secondary">
-                            Access System
-                        </Link>
-                    </div>
-                </div>
+const slides = [
+  {
+    image: '/coupe.webp', alt: 'Silver sports coupe on a mountain road at dusk',
+    title: 'Own smarter.', highlight: 'Drive confident.',
+    description: 'Manage your cars, track documents, and stay ahead of renewals with your AI-powered digital garage.',
+  },
+  {
+    image: '/suv.webp', alt: 'Orange SUV driving through the mountains',
+    title: 'Every car.', highlight: 'One garage.',
+    description: 'Keep registration papers, insurance, and service records organized for every car in your household.',
+  },
+  {
+    image: '/sedan.webp', alt: 'White electric sedan in the city at night',
+    title: 'Your budget.', highlight: 'Your next car.',
+    description: 'Choose your budget, fuel type, and seating needs to get a shortlist tailored to how you drive.',
+  },
+];
 
-                <div className="lg:w-1/2 w-full mt-12 lg:mt-0" data-aos="zoom-in" data-aos-delay="200">
-                    <div className="relative w-full aspect-video rounded-2xl overflow-hidden glass-card border border-outline-variant/10 shadow-glow">
-                        <img
-                            src={carImage}
-                            alt="Sports car"
-                            className="absolute inset-0 w-full h-full object-cover"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-surface/50 via-transparent to-surface/20"></div>
-                    </div>
-                </div>
+export default function Hero({ signedIn, showDemo }) {
+  const [index, setIndex] = useState(0);
+  const slide = slides[index];
+  const move = step => setIndex(i => (i + slides.length + step) % slides.length);
+
+  return (
+    <section className="hero" aria-label="IntelliCar highlights" aria-roledescription="carousel">
+      <div className="hero-landscape">
+        <img key={slide.image} src={slide.image} alt={slide.alt} fetchPriority="high" width="1942" height="809" />
+      </div>
+      <div className="wrap hero-inner">
+        <div className="hero-copy">
+          <p className="eyebrow">AI-powered car management</p>
+          <div aria-live="polite" aria-atomic="true">
+            <h1>{slide.title}<br /><em>{slide.highlight}</em></h1>
+            <p className="lede">{slide.description}</p>
+          </div>
+          <div className="hero-actions">
+            <Link to={signedIn ? '/dashboard' : '/register'} className="action accent">
+              {signedIn ? 'Dashboard' : 'Get started'} <ArrowRight size={19} />
+            </Link>
+            <button className="action secondary-action" onClick={() => showDemo([0, 1, 3][index])}>
+              <CirclePlay size={20} /> View demo
+            </button>
+          </div>
+        </div>
+        <div className="hero-controls">
+          <div className="slide-index" aria-label={`Slide ${index + 1} of ${slides.length}`}>
+            <span>0{index + 1}</span>
+            <div className="slide-ticks">
+              {slides.map((item, i) => (
+                <button type="button" key={item.image} aria-label={`Show slide ${i + 1}`}
+                  aria-pressed={i === index} onClick={() => setIndex(i)} />
+              ))}
             </div>
-        </section>
-    );
-};
-
-export default Hero;
+            <span>0{slides.length}</span>
+          </div>
+          <div className="slide-arrows">
+            <button aria-label="Previous slide" onClick={() => move(-1)}><ArrowLeft size={21} /></button>
+            <button aria-label="Next slide" onClick={() => move(1)}><ArrowRight size={21} /></button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
