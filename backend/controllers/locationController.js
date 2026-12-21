@@ -1,88 +1,38 @@
 import axios from 'axios';
 
-export const getLocationServices = async (req, res) => {
-  try {
-    const { type, pincode, lat, lng } = req.query;
+const allowed = new Set(['RTO', 'PUC Center', 'Car Service Center', 'Car Wash']);
+const cache = new Map();
+let nextSearch = 0;
 
-
-    const locationQuery = pincode ? pincode : `${lat},${lng}`;
-    const searchQuery = `${type} ${locationQuery}`;
-
-    const apiUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(searchQuery)}&format=json&limit=15&countrycodes=in`;
-    
-    const mapRes = await axios.get(apiUrl, {
-      headers: {
-        'User-Agent': 'Intellicar-App/1.0'
-      }
-    });
-
-    let resultsData = mapRes.data || [];
-
-    // If OSM strictly yields 0 matches, or we want to ensure the app works beautifully everywhere,
-    // we fetch the base location's coords and generate realistic mock results around it.
-    if (resultsData.length === 0 && locationQuery) {
-      const fallbackUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(locationQuery)}&format=json&limit=1&countrycodes=in`;
-      const fallbackRes = await axios.get(fallbackUrl, {
-        headers: { 'User-Agent': 'Intellicar-App/1.0' }
-      });
-
-      if (fallbackRes.data && fallbackRes.data.length > 0) {
-        const baseLat = parseFloat(fallbackRes.data[0].lat);
-        const baseLon = parseFloat(fallbackRes.data[0].lon);
-        const baseName = fallbackRes.data[0].display_name.split(',')[0];
-        
-        resultsData = [
-          {
-            display_name: `${baseName} Premium ${type}, ${baseName}, India`,
-            lat: String(baseLat + 0.005),
-            lon: String(baseLon + 0.005),
-            mock_rating: 4.8,
-            mock_ratings_total: 124
-          },
-          {
-            display_name: `FastTrack ${type} Center, ${baseName}, India`,
-            lat: String(baseLat - 0.003),
-            lon: String(baseLon + 0.008),
-            mock_rating: 4.5,
-            mock_ratings_total: 89
-          },
-          {
-            display_name: `Reliable ${type} Services, ${baseName}, India`,
-            lat: String(baseLat + 0.007),
-            lon: String(baseLon - 0.002),
-            mock_rating: 4.2,
-            mock_ratings_total: 56
-          }
-        ];
-      }
-    }
-
-    if (resultsData.length === 0) {
-      return res.json({ 
-        success: true, 
-        data: [],
-        message: "No exact local matches found by OSM."
-      });
-    }
-
-    const formattedResults = resultsData.map(place => {
-      const parts = place.display_name.split(',');
-      const shortName = parts[0] || place.display_name;
-      const address = place.display_name;
-
-      return {
-        name: shortName,
-        address: address,
-        rating: place.mock_rating || (Math.random() * (5.0 - 3.5) + 3.5).toFixed(1), 
-        user_ratings_total: place.mock_ratings_total || Math.floor(Math.random() * 200) + 15,
-        maps_link: `https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lon}`
-      };
-    });
-
-    res.json({ success: true, data: formattedResults });
-
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+export async function getLocationServices(req, res) {
+  const { type, pincode, lat, lng } = req.query;
+  let area = typeof pincode === 'string' ? pincode.trim() : '';
+  if (!area && typeof lat === 'string' && typeof lng === 'string' && lat.trim() && lng.trim()
+    && Math.abs(Number(lat)) <= 90 && Math.abs(Number(lng)) <= 180) {
+    area = Number(lat) + ',' + Number(lng);
   }
-};
-
+  if (!allowed.has(type) || !area || area.length > 100) {
+    return res.status(400).json({ message: 'Select a service and enter a PIN code or area.' });
+  }
+  const q = type + ' ' + area;
+  const cached = cache.get(q);
+  if (cached?.expires > Date.now()) return res.json({ success: true, data: cached.data });
+  if (nextSearch > Date.now()) return res.status(429).json({ message: 'Please wait a second before searching again.' });
+  nextSearch = Date.now() + 1000;
+  try {
+    const result = await axios.get(process.env.GEOCODER_URL || 'https://nominatim.openstreetmap.org/search', {
+      params: { q, format: 'json', limit: 15, countrycodes: 'in' },
+      headers: { 'User-Agent': process.env.GEOCODER_AGENT || 'IntelliCar/1.0' }, timeout: 8000,
+    });
+    const data = result.data.filter(place => place.display_name && place.lat && place.lon).map(place => ({
+      name: place.name || place.display_name.split(',')[0],
+      address: place.display_name,
+      maps_link: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(place.lat + ',' + place.lon),
+    }));
+    if (cache.size >= 500) cache.delete(cache.keys().next().value);
+    cache.set(q, { data, expires: Date.now() + 3600000 });
+    res.json({ success: true, data });
+  } catch {
+    res.status(503).json({ message: 'Place search is temporarily unavailable.' });
+  }
+}
