@@ -14,7 +14,10 @@ api.interceptors.request.use(config => {
 
 api.interceptors.response.use(response => response, error => {
   const token = localStorage.getItem('token');
-  if (token && error.response?.data?.code === 'SESSION_INVALID'
+  const { status, data } = error.response ?? {};
+  const invalidSession = data?.code === 'SESSION_INVALID'
+    || (status === 401 && data?.message === 'Not authorized, token failed');
+  if (token && invalidSession
     && error.config?.headers?.Authorization === 'Bearer ' + token) {
     window.dispatchEvent(new Event('session-expired'));
   }
