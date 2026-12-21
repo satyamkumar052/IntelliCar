@@ -6,22 +6,15 @@ const carSchema = new mongoose.Schema({
         ref: 'User',
         required: true
     },
-    brand: {
-        type: String,
-        required: true
-    },
-    model: {
-        type: String,
-        required: true
-    },
+    brand: { type: String, trim: true, maxlength: 60, required: true },
+    model: { type: String, trim: true, maxlength: 80, required: true },
     year: {
-        type: Number,
-        required: true
+        type: Number, required: true, min: 1886,
+        validate: value => Number.isInteger(value) && value <= new Date().getFullYear() + 1
     },
     registrationNumber: {
-        type: String,
-        required: true,
-        unique: true
+        type: String, required: true, trim: true, uppercase: true, unique: true,
+        match: /^[A-Z0-9-]{2,30}$/
     },
     fuelType: {
         type: String
