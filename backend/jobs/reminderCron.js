@@ -3,89 +3,59 @@ import Document from '../models/Document.js';
 import Reminder from '../models/Reminder.js';
 import User from '../models/User.js';
 import sendEmail from '../utils/sendEmail.js';
+import { day, today, daysLeft } from '../utils/dates.js';
 
-// Run everyday at 9:00 AM AST/IST depending on server tz
-const startCronJobs = () => {
-  cron.schedule('0 9 * * *', async () => {
-    console.log('Running daily document expiry check...');
-    try {
-      // Find documents expiring in 30 days or less
-      const today = new Date();
-      const thirtyDaysFromNow = new Date();
-      thirtyDaysFromNow.setDate(today.getDate() + 30);
+async function notify(reminder, date, deliver) {
+  if (!deliver || reminder.isRead) return;
+  const user = await User.findById(reminder.user).select('email').lean();
+  if (!user?.email) return;
 
-      const expiringDocs = await Document.find({
-        expiryDate: { $lte: thirtyDaysFromNow },
-        status: { $ne: 'expired' }
-      }).populate('user car');
+  // Claim this day's delivery before sending, including when multiple API instances run.
+  const claim = await Reminder.findOneAndUpdate({
+    _id: reminder._id, dueDate: reminder.dueDate, isRead: { $ne: true },
+    $or: [{ lastEmailed: null }, { lastEmailed: { $lt: date } }],
+  }, { lastEmailed: date });
+  if (!claim) return;
+  try {
+    await deliver({
+      email: user.email,
+      subject: 'IntelliCar reminder',
+      message: reminder.title + ' is due on ' + reminder.dueDate.toISOString().slice(0, 10) + '. Open your document vault to review the details.',
+    });
+    await Reminder.updateOne({ _id: reminder._id, lastEmailed: date }, { emailSent: true });
+  } catch {
+    await Reminder.updateOne({ _id: reminder._id, lastEmailed: date }, { $unset: { lastEmailed: 1 } });
+    console.error('Reminder delivery failed.');
+  }
+}
 
-      for (let doc of expiringDocs) {
-        const daysLeft = doc.daysUntilExpiry;
-        
-        // Mark as expired if past due date
-        if (daysLeft <= 0 && doc.status !== 'expired') {
-          doc.status = 'expired';
-          await doc.save();
-          continue;
-        }
+export async function checkReminders(date = today(), deliver = null) {
+  await Document.updateMany({ expiryDate: { $lt: date }, status: { $ne: 'expired' } }, { status: 'expired' });
+  const upcoming = { expiryDate: { $gte: date, $lt: new Date(+date + 31 * day) } };
+  await Document.updateMany({ ...upcoming, status: { $ne: 'expiring_soon' } }, { status: 'expiring_soon' });
+  for await (const doc of Document.find(upcoming).select('user car docType expiryDate').lean().cursor()) {
+    const key = { user: doc.user, document: doc._id, kind: 'expiry' };
+    const reminder = await Reminder.findOneAndUpdate(key, {
+      $setOnInsert: { car: doc.car, title: doc.docType + ' renewal', dueDate: doc.expiryDate },
+    }, { upsert: true, returnDocument: 'after' });
+    if ([30, 15, 7, 1].includes(daysLeft(doc.expiryDate, date))) await notify(reminder, date, deliver);
+  }
 
-        // Change status if expiring soon
-        if (daysLeft <= 30 && doc.status === 'valid') {
-          doc.status = 'expiring_soon';
-          await doc.save();
-        }
-        
-        // We trigger an email reminder and create a Reminder DB entry conditionally
-        // To avoid spamming, only send email triggers on 30, 15, 7, and 1 days before expiry
-        const triggerDays = [30, 15, 7, 1];
-        if (triggerDays.includes(daysLeft)) {
-          // Check if today's reminder for this doc already exists
-          const reminderExists = await Reminder.findOne({
-            document: doc._id,
-            description: { $regex: `${daysLeft} days`, $options: 'i' }
-          });
-
-          if (!reminderExists) {
-            // Create the in-app reminder
-            const newReminder = await Reminder.create({
-              user: doc.user._id,
-              document: doc._id,
-              car: doc.car ? doc.car._id : null,
-              title: `${doc.docType} Expiry Alert`,
-              description: `Your ${doc.docType} is expiring in ${daysLeft} days on ${doc.expiryDate.toDateString()}`,
-              dueDate: doc.expiryDate
-            });
-
-            // Send Email
-            if (doc.user.email) {
-              const message = `
-                <h2>IntelliCar Renewal Alert</h2>
-                <p>Hello ${doc.user.name},</p>
-                <p>This is a reminder that your <strong>${doc.docType}</strong> for car <strong>${doc.car ? doc.car.registrationNumber : 'Unknown'}</strong> is expiring in <strong>${daysLeft} days</strong>.</p>
-                <p>Expiry Date: ${doc.expiryDate.toDateString()}</p>
-                <p>Please renew your document to avoid penalties.</p>
-                <p>Team IntelliCar</p>
-              `;
-
-              try {
-                await sendEmail({
-                  email: doc.user.email,
-                  subject: `Document Expiry Alert: ${doc.docType}`,
-                  message: message
-                });
-                newReminder.emailSent = true;
-                await newReminder.save();
-              } catch (err) {
-                console.error('Email could not be sent', err);
-              }
-            }
-          }
-        }
-      }
-    } catch (error) {
-      console.error('Cron Job Error:', error);
+  if (deliver) {
+    const pending = { kind: 'manual', isRead: false, emailSent: false, dueDate: { $lte: date } };
+    for await (const reminder of Reminder.find(pending).cursor()) {
+      await notify(reminder, date, deliver);
     }
-  });
-};
+  }
+}
 
-export default startCronJobs;
+export default function startCronJobs() {
+  const deliver = process.env.SMTP_USER && process.env.SMTP_PASS ? sendEmail : null;
+  return cron.schedule('0 9 * * *', async () => {
+    try {
+      await checkReminders(today(), deliver);
+    } catch (error) {
+      console.error('Daily reminder check failed:', error.name);
+    }
+  }, { timezone: 'Asia/Kolkata', noOverlap: true });
+}
