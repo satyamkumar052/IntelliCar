@@ -2,6 +2,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
 import { fixture } from '../testing/fixture.js';
+import { clientOrigins } from '../app.js';
 import { day, today, parseDate, statusFor } from '../utils/dates.js';
 import { checkReminders } from '../jobs/reminderCron.js';
 import Thread from '../models/thread.model.js';
@@ -40,6 +41,14 @@ before(async () => {
   bob = await register('Bob');
 });
 after(async () => server?.close());
+
+test('only the paired Render site is allowed by default on the hosted API', () => {
+  const hosted = { RENDER_EXTERNAL_HOSTNAME: 'intellicar.onrender.com' };
+  assert.deepEqual(clientOrigins(hosted), ['https://intellicarr.onrender.com']);
+  assert.deepEqual(clientOrigins({ ...hosted, CLIENT_ORIGIN: 'https://other.test/, https://site.test' }),
+    ['https://other.test', 'https://site.test']);
+  assert.deepEqual(clientOrigins({}), ['http://localhost:5173', 'http://127.0.0.1:5173']);
+});
 
 test('accounts, case-insensitive login and invalid sessions', async () => {
   await request('/auth/me', null, 'GET', null, 401);

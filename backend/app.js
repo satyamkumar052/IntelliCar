@@ -16,8 +16,16 @@ import forumRoutes from './routes/forum.js';
 import { protect } from './middleware/authMiddleware.js';
 import axios from 'axios';
 
-export const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173,http://127.0.0.1:5173')
-  .split(',').map(origin => origin.trim()).filter(Boolean);
+export function clientOrigins(env) {
+  // Only this API host is paired with the existing Render frontend.
+  const defaults = env.RENDER_EXTERNAL_HOSTNAME === 'intellicar.onrender.com'
+    ? 'https://intellicarr.onrender.com'
+    : 'http://localhost:5173,http://127.0.0.1:5173';
+  return (env.CLIENT_ORIGIN || defaults).split(',')
+    .map(origin => origin.trim().replace(/\/+$/, '')).filter(Boolean);
+}
+
+export const allowedOrigins = clientOrigins(process.env);
 
 const app = express();
 app.use(helmet());
