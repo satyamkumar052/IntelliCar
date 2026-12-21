@@ -1,5 +1,4 @@
-import api from '../api';
-import { toast } from 'react-toastify';
+import { findMatches } from '../carMatching';
 import { useState, useEffect, useRef } from 'react';
 import { Zap, Loader2, IndianRupee, Users, Gauge, Info, Fuel, Car, Target } from 'lucide-react';
 
@@ -10,13 +9,17 @@ const Recommendation = () => {
     fuel_type: 'Petrol',
     seatingCapacity: 5
   });
-  const [results, setResults] = useState([]);
+  const [response, setResponse] = useState(null);
+  const [error, setError] = useState('');
+  const results = response?.results ?? [];
+  const request = useRef(null);
   const resultsPanel = useRef(null);
+  useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
-    if (results.length && window.matchMedia('(max-width: 860px)').matches) {
+    if ((response || error) && window.matchMedia('(max-width: 860px)').matches) {
       resultsPanel.current?.scrollIntoView({ block: 'start' });
     }
-  }, [results]);
+  }, [response, error]);
   const [loading, setLoading] = useState(false);
 
   const purposes = [
@@ -41,16 +44,22 @@ const Recommendation = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
     setLoading(true);
-    setResults([]);
+    setResponse(null);
+    setError('');
     try {
-      const { data } = await api.post('/recommend', formData);
-      if (!data.recommendations?.length) toast.info('No matches found. Try adjusting your preferences.');
-      setResults(data.recommendations || []);
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Could not load recommendations. Please try again.');
+      const matches = await findMatches(formData, controller.signal);
+      if (!controller.signal.aborted) setResponse(matches);
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      const message = err.response?.data?.message;
+      setError(typeof message === 'string' && message ? message : 'Could not load matches. Please try again shortly.');
     } finally {
-      setLoading(false);
+      request.current = null;
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
@@ -790,10 +799,15 @@ const Recommendation = () => {
               <span style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.07)', display: 'block' }}/>
             </div>
 
-            {results.length === 0 && !loading && (
+            {loading && <p role="status" className="text-secondary">Checking your preferences…</p>}
+            {error && <p role="alert" className="text-red-300">{error}</p>}
+            {response?.local && (
+              <p className="text-sm text-secondary mb-4">Matched on this device using the sample catalog.</p>
+            )}
+            {results.length === 0 && !loading && !error && (
               <div className="result-empty">
                 <div className="result-empty-icon">🚘</div>
-                <p>Set your preferences and generate AI-powered car recommendations.</p>
+                <p>{response ? 'No matches found. Try adjusting your preferences.' : 'Set your preferences to compare cars.'}</p>
               </div>
             )}
 
