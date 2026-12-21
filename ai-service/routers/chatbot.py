@@ -1,15 +1,14 @@
 from fastapi import APIRouter
-from pydantic import BaseModel
-from typing import List, Dict, Optional
+from pydantic import BaseModel, Field
 from services.nlp_chatbot import chatbot_service
 
 router = APIRouter()
 
+
 class ChatRequest(BaseModel):
-    message: str
-    history: Optional[List[Dict]] = []
+    message: str = Field(min_length=1, max_length=4000)
+
 
 @router.post("/chat")
 def chat(req: ChatRequest):
-    reply = chatbot_service.process_message(req.message, req.history)
-    return {"reply": reply}
+    return {"reply": chatbot_service.process_message(req.message)}

@@ -1,51 +1,24 @@
-import spacy
-from typing import List, Dict
+import re
+
 
 class NLPChatbot:
-    def __init__(self):
-        try:
-            self.nlp = spacy.load("en_core_web_sm")
-        except OSError:
-            import subprocess
-            import sys
-            subprocess.run([sys.executable, "-m", "spacy", "download", "en_core_web_sm"])
-            self.nlp = spacy.load("en_core_web_sm")
+    """Local guidance for common questions when generative chat isn't configured."""
 
-        self.intents = {
-            "renew_insurance": ["insurance", "renew insurance", "policy expiry", "claim"],
-            "renew_rc": ["rc", "registration", "renew rc", "rto"],
-            "renew_puc": ["puc", "pollution", "emission", "renew puc"],
-            "pay_challan": ["challan", "fine", "ticket", "police"],
-            "find_service": ["service center", "mechanic", "repair", "breakdown"],
-            "recommend_car": ["buy", "recommend", "new car", "budget"]
-        }
+    intents = (
+        (r"insurance|policy|claim", "Open Documents, choose your car and upload the policy under Insurance. Check the expiry and choose Remind me to set an alert."),
+        (r"rc|registration|rto", "Store your RC in Documents. To find an office, open Locator, choose RTO office and enter your area."),
+        (r"puc|pollution|emissions?", "Open Locator and search for a PUC Center. Save the new certificate in Documents under PUC."),
+        (r"challans?|fines?|tickets?|payments?", "You can record completed and pending payments in Payments. Pay through your provider before marking a transaction completed."),
+        (r"service|mechanic|repairs?|breakdown", "Open Locator, select Car Service Center and enter a PIN code or area."),
+        (r"buy|recommend\w*|new car|budget", "Open AI match to compare cars by budget, fuel type, seating and driving needs."),
+        (r"documents?|reminders?|renew\w*", "Choose a car in Documents. Use Edit date to correct an expiry or Remind me to schedule an alert."),
+    )
 
-        self.responses = {
-            "renew_insurance": "To renew your insurance, go to the 'Documents' section on your Dashboard, select your expiring Insurance, and click 'Renew'. Ensure you have your recent policy number handy.",
-            "renew_rc": "RC renewal requires an RTO inspection. You can find the nearest RTO using our Location Finder tool. Make sure to carry your original RC and insurance.",
-            "renew_puc": "PUC certificates can be renewed at most petrol pumps. Use our Location Finder to locate the nearest emission testing center.",
-            "pay_challan": "You can pay pending challans directly via the Parivahan portal or through our Payments module. Would you like me to redirect you?",
-            "find_service": "I can help you find a service center. Please head over to the Location Finder module and search for 'Service Center' near your pincode.",
-            "recommend_car": "Looking for a new car? Try our AI Recommendation Engine in the sidebar! Just enter your budget, family size, and preferences.",
-            "default": "I'm your IntelliCar assistant. I can help you with document renewals, finding RTOs/service centers, or getting car recommendations. How can I help today?"
-        }
+    def process_message(self, message, history=None):
+        for pattern, reply in self.intents:
+            if re.search(rf"\b(?:{pattern})\b", message, re.IGNORECASE):
+                return reply
+        return "I can guide you through documents, renewals, payments, service locations and car recommendations. Which would you like to explore?"
 
-    def process_message(self, message: str, history: List[Dict] = None) -> str:
-        doc = self.nlp(message.lower())
-        
-        # Lemmatize and remove stopwords
-        tokens = [token.lemma_ for token in doc if not token.is_stop and not token.is_punct]
-        processed_text = " ".join(tokens)
-
-        detected_intent = "default"
-        max_overlap = 0
-
-        for intent, keywords in self.intents.items():
-            overlap = sum(1 for kw in keywords if kw in processed_text or kw in message.lower())
-            if overlap > max_overlap:
-                max_overlap = overlap
-                detected_intent = intent
-
-        return self.responses[detected_intent]
 
 chatbot_service = NLPChatbot()
