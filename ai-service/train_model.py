@@ -1,5 +1,6 @@
 """Build a nearest-neighbour index of the car catalog for preference matching."""
 from pathlib import Path
+import json
 
 import joblib
 import pandas as pd
@@ -25,6 +26,11 @@ def train():
     temp = directory / "catalog.tmp"
     joblib.dump((attributes, neighbors, catalog), temp)
     temp.replace(directory / "catalog.joblib")
+    # The web app also deploys on its own, without access to the Python directory.
+    web = root.parent / "frontend" / "src"
+    if web.is_dir():
+        rows = [json.dumps(row, ensure_ascii=False) for row in catalog.to_dict("records")]
+        (web / "carCatalog.json").write_text("[\n  " + ",\n  ".join(rows) + "\n]\n", encoding="utf-8")
     print(f"Indexed {len(catalog)} cars.")
 
 

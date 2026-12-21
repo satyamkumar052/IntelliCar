@@ -1,4 +1,6 @@
 import unittest
+import json
+from pathlib import Path
 from unittest.mock import patch
 from io import BytesIO
 
@@ -9,9 +11,17 @@ from pydantic import ValidationError
 from routers.recommend import RecommendRequest, get_recommendations
 from services.ocr_service import parse_text, ocr_service
 from services.nlp_chatbot import chatbot_service
+from services.recommendation_engine import engine
 
 
 class ServiceTests(unittest.TestCase):
+    def test_browser_catalog_matches_trained_catalog(self):
+        web = Path(__file__).resolve().parents[2] / "frontend" / "src"
+        if not web.exists():
+            self.skipTest("Standalone AI service")
+        catalog = json.loads((web / "carCatalog.json").read_text(encoding="utf-8"))
+        self.assertEqual(catalog, engine.metadata.to_dict("records"))
+
     def test_real_catalog_and_ordering(self):
         request = RecommendRequest(purpose="Family", budget_range="Medium", fuel_type="Petrol", seatingCapacity=5)
         results = get_recommendations(request)["recommendations"]
