@@ -406,7 +406,8 @@ chevy s-10,31,4,119,82,2720,19.4,82,usa
 
 df_raw = pd.read_csv(StringIO(raw_data))
 
-# Map columns to cars_dataset.csv
+# Generate a separate synthetic benchmark. Never append estimates to the product catalog.
+random.seed(42)
 # brand,model,purpose,budget_range,fuel_type,seating,price,rating
 
 new_rows = []
@@ -460,7 +461,7 @@ for index, row in df_raw.iterrows():
     })
 
 df_mapped = pd.DataFrame(new_rows)
-dataset_path = os.path.join(os.path.dirname(__file__), 'data', 'cars_dataset.csv')
+dataset_path = os.path.join(os.path.dirname(__file__), 'data', 'synthetic_cars.csv')
 
-df_mapped.to_csv(dataset_path, mode='a', header=False, index=False)
-print(f"Appended {len(df_mapped)} rows to {dataset_path}")
+df_mapped.to_csv(dataset_path, index=False)
+print(f"Wrote {len(df_mapped)} synthetic rows to {dataset_path}")
