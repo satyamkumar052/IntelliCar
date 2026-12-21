@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import api from '../api';
+import { toast } from 'react-toastify';
+import { useState, useEffect, useRef } from 'react';
 import { Zap, Loader2, IndianRupee, Users, Gauge, Info, Fuel, Car, Target } from 'lucide-react';
 
 const Recommendation = () => {
@@ -9,6 +11,12 @@ const Recommendation = () => {
     seatingCapacity: 5
   });
   const [results, setResults] = useState([]);
+  const resultsPanel = useRef(null);
+  useEffect(() => {
+    if (results.length && window.matchMedia('(max-width: 860px)').matches) {
+      resultsPanel.current?.scrollIntoView({ block: 'start' });
+    }
+  }, [results]);
   const [loading, setLoading] = useState(false);
 
   const purposes = [
@@ -36,17 +44,11 @@ const Recommendation = () => {
     setLoading(true);
     setResults([]);
     try {
-      const aiUrl = import.meta.env.VITE_AI_URL || 'https://ai-wa7z.onrender.com';
-      const res = await fetch(`${aiUrl}/api/recommend`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
-      });
-      const data = await res.json();
-      if (data.recommendations) setResults(data.recommendations);
-    } catch (err) {
-      console.error(err);
-      alert("Failed to connect to ML Model. Ensure AI service is running.");
+      const { data } = await api.post('/recommend', formData);
+      if (!data.recommendations?.length) toast.info('No matches found. Try adjusting your preferences.');
+      setResults(data.recommendations || []);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not load recommendations. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -55,10 +57,9 @@ const Recommendation = () => {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap');
 
         .rec-root {
-          font-family: 'DM Sans', sans-serif;
+          font-family: 'Inter', sans-serif;
           padding: 2.5rem 1.5rem;
           max-width: 1100px;
           margin: 0 auto;
@@ -86,7 +87,7 @@ const Recommendation = () => {
         }
 
         .rec-title {
-          font-family: 'Syne', sans-serif;
+          font-family: 'Inter Tight', sans-serif;
           font-size: clamp(1.8rem, 4vw, 2.6rem);
           font-weight: 800;
           color: #f8fafc;
@@ -104,7 +105,7 @@ const Recommendation = () => {
 
         .rec-subtitle {
           font-size: 0.85rem;
-          color: #64748b;
+          color: #a3a6af;
           font-weight: 300;
         }
 
@@ -116,7 +117,7 @@ const Recommendation = () => {
           align-items: start;
         }
         @media (max-width: 860px) {
-          .rec-grid { grid-template-columns: 1fr; }
+          .rec-grid { grid-template-columns: minmax(0, 1fr); }
         }
 
         /* ── FORM CARD ── */
@@ -146,7 +147,7 @@ const Recommendation = () => {
           font-weight: 700;
           letter-spacing: 0.14em;
           text-transform: uppercase;
-          color: #475569;
+          color: #a5aab4;
           margin-bottom: 0.75rem;
           display: flex;
           align-items: center;
@@ -211,7 +212,7 @@ const Recommendation = () => {
 
         .purpose-desc {
           font-size: 0.55rem;
-          color: #475569;
+          color: #a5aab4;
         }
 
         /* ── BUDGET TRACK ── */
@@ -228,7 +229,7 @@ const Recommendation = () => {
 
         .budget-label {
           font-size: 0.6rem;
-          color: #475569;
+          color: #a5aab4;
           font-weight: 500;
           cursor: pointer;
           transition: color 0.15s;
@@ -241,7 +242,7 @@ const Recommendation = () => {
 
         .budget-display {
           text-align: center;
-          font-family: 'Syne', sans-serif;
+          font-family: 'Inter Tight', sans-serif;
           font-size: 1rem;
           font-weight: 700;
           color: #fb923c;
@@ -356,7 +357,7 @@ const Recommendation = () => {
         }
 
         .seat-value {
-          font-family: 'Syne', sans-serif;
+          font-family: 'Inter Tight', sans-serif;
           font-size: 1.1rem;
           font-weight: 700;
           color: #f8fafc;
@@ -373,7 +374,7 @@ const Recommendation = () => {
 
         .seat-label {
           font-size: 0.6rem;
-          color: #475569;
+          color: #a5aab4;
           font-weight: 400;
           letter-spacing: 0.05em;
         }
@@ -386,7 +387,7 @@ const Recommendation = () => {
           border: none;
           border-radius: 12px;
           color: #fff;
-          font-family: 'Syne', sans-serif;
+          font-family: 'Inter Tight', sans-serif;
           font-size: 0.9rem;
           font-weight: 700;
           letter-spacing: 0.06em;
@@ -422,7 +423,7 @@ const Recommendation = () => {
           text-align: center;
           border: 1px dashed rgba(255,255,255,0.06);
           border-radius: 16px;
-          color: #334155;
+          color: #a5aab4;
         }
 
         .result-empty-icon {
@@ -444,6 +445,7 @@ const Recommendation = () => {
         }
 
         .result-card {
+          overflow-wrap: anywhere;
           background: rgba(12,16,24,0.7);
           border: 1px solid rgba(255,255,255,0.06);
           border-radius: 20px;
@@ -481,7 +483,7 @@ const Recommendation = () => {
         }
 
         .result-rank-badge {
-          font-family: 'Syne', sans-serif;
+          font-family: 'Inter Tight', sans-serif;
           font-size: 0.62rem;
           font-weight: 800;
           letter-spacing: 0.1em;
@@ -498,7 +500,7 @@ const Recommendation = () => {
         .result-rank-badge.bronze { background: rgba(180,120,80,0.12);  color: #cd8c52; border-color: rgba(180,120,80,0.28); }
 
         .result-name {
-          font-family: 'Syne', sans-serif;
+          font-family: 'Inter Tight', sans-serif;
           font-size: 1.45rem;
           font-weight: 800;
           color: #f8fafc;
@@ -537,7 +539,7 @@ const Recommendation = () => {
         }
 
         .score-number {
-          font-family: 'Syne', sans-serif;
+          font-family: 'Inter Tight', sans-serif;
           font-size: 1.2rem;
           font-weight: 800;
           color: #f8fafc;
@@ -577,6 +579,12 @@ const Recommendation = () => {
           border-right: 1px solid rgba(255,255,255,0.05);
         }
 
+        @media (max-width: 520px) {
+          .result-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .result-name { overflow-wrap: anywhere; }
+          .result-score-wrap { flex-shrink: 0; }
+        }
+
         .result-stat:last-child { border-right: none; }
 
         .stat-label {
@@ -584,11 +592,11 @@ const Recommendation = () => {
           font-weight: 600;
           letter-spacing: 0.1em;
           text-transform: uppercase;
-          color: #334155;
+          color: #a5aab4;
         }
 
         .stat-value {
-          font-family: 'Syne', sans-serif;
+          font-family: 'Inter Tight', sans-serif;
           font-size: 0.95rem;
           font-weight: 700;
           color: #e2e8f0;
@@ -620,7 +628,7 @@ const Recommendation = () => {
         .result-reasoning {
           padding: 0.875rem 1.5rem 1.125rem;
           font-size: 0.78rem;
-          color: #475569;
+          color: #a5aab4;
           line-height: 1.65;
           display: flex;
           gap: 10px;
@@ -651,13 +659,14 @@ const Recommendation = () => {
             <Zap size={10} /> Smart Match Engine
           </div>
           <h1 className="rec-title">Find Your <span>Perfect Ride</span></h1>
-          <p className="rec-subtitle">Powered by Scikit-learn · Random Forest classifier</p>
+          <p className="rec-subtitle">Prices and ratings are sample data. Check current details with a dealer.</p>
         </div>
 
         <div className="rec-grid">
           {/* ── FORM ── */}
           <div className="form-card">
             <form onSubmit={handleSubmit}>
+              <fieldset disabled={loading}>
 
               {/* Purpose */}
               <div className="form-section-label"><Target size={10} /> Purpose</div>
@@ -665,7 +674,7 @@ const Recommendation = () => {
                 {purposes.map(p => (
                   <button
                     type="button"
-                    key={p.value}
+                    key={p.value} aria-pressed={formData.purpose === p.value}
                     className={`purpose-btn${formData.purpose === p.value ? ' active' : ''}`}
                     onClick={() => setFormData({ ...formData, purpose: p.value })}
                   >
@@ -693,13 +702,13 @@ const Recommendation = () => {
                 />
                 <div className="budget-track-labels">
                   {budgetLevels.map((l, i) => (
-                    <span
-                      key={l}
+                    <button type="button"
+                      key={l} aria-pressed={formData.budget_range === l}
                       className={`budget-label${formData.budget_range === l ? ' active' : ''}`}
                       onClick={() => setFormData({ ...formData, budget_range: l })}
                     >
                       {i === 0 ? 'Low' : i === 1 ? 'Mid' : 'High'}
-                    </span>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -710,7 +719,7 @@ const Recommendation = () => {
                 {fuelTypes.map(f => (
                   <button
                     type="button"
-                    key={f.value}
+                    key={f.value} aria-pressed={formData.fuel_type === f.value}
                     className={`fuel-chip${formData.fuel_type === f.value ? ' active' : ''}`}
                     style={formData.fuel_type === f.value ? {
                       borderColor: f.color + '55',
@@ -730,7 +739,7 @@ const Recommendation = () => {
               <div className="seat-stepper" style={{ marginBottom: '1.75rem' }}>
                 <button
                   type="button"
-                  className="seat-btn"
+                  className="seat-btn" aria-label="Fewer seats" disabled={formData.seatingCapacity <= 2}
                   onClick={() => setFormData({ ...formData, seatingCapacity: Math.max(2, formData.seatingCapacity - 1) })}
                 >−</button>
                 <div className="seat-value">
@@ -739,7 +748,7 @@ const Recommendation = () => {
                 </div>
                 <button
                   type="button"
-                  className="seat-btn"
+                  className="seat-btn" aria-label="More seats" disabled={formData.seatingCapacity >= 9}
                   onClick={() => setFormData({ ...formData, seatingCapacity: Math.min(9, formData.seatingCapacity + 1) })}
                 >+</button>
               </div>
@@ -750,13 +759,14 @@ const Recommendation = () => {
                   : <><Gauge size={16} /> Generate Matches</>
                 }
               </button>
+              </fieldset>
             </form>
           </div>
 
           {/* ── RESULTS ── */}
-          <div>
+          <div ref={resultsPanel} aria-live="polite" className="scroll-mt-4 min-w-0">
             <div style={{
-              fontFamily: "'Syne', sans-serif",
+              fontFamily: "'Inter Tight', sans-serif",
               fontSize: '0.72rem',
               fontWeight: 700,
               letterSpacing: '0.12em',
@@ -776,7 +786,7 @@ const Recommendation = () => {
                 flexShrink: 0,
                 boxShadow: '0 0 6px rgba(249,115,22,0.6)'
               }} />
-              Computed Matches
+              Your matches
               <span style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.07)', display: 'block' }}/>
             </div>
 
@@ -791,9 +801,9 @@ const Recommendation = () => {
               const circumference = 2 * Math.PI * 27;
               const offset = circumference * (1 - car.confidence_score / 100);
               const rankClass = index === 0 ? 'gold' : index === 1 ? 'silver' : 'bronze';
-              const rankLabel = index === 0 ? '#1 Best Match' : index === 1 ? '#2 Runner Up' : '#3 Alternative';
+              const rankLabel = index === 0 ? '#1 Best Match' : index === 1 ? '#2 Runner Up' : '#' + (index + 1) + ' Alternative';
               const ringColor = index === 0 ? '#f97316' : index === 1 ? '#94a3b8' : '#cd8c52';
-              const rating = typeof car.rating === 'number' ? car.rating : parseFloat(car.rating) || 4.0;
+              const rating = car.rating;
               const fullStars = Math.floor(rating);
               const hasHalf = (rating % 1) >= 0.5;
               return (
@@ -835,7 +845,7 @@ const Recommendation = () => {
                   {/* STATS ROW */}
                   <div className="result-stats">
                     <div className="result-stat">
-                      <span className="stat-label">Price</span>
+                      <span className="stat-label">Est. price</span>
                       <span className="stat-value">
                         <IndianRupee size={12}/>{(car.price_inr / 100000).toFixed(2)} L
                       </span>
@@ -854,13 +864,13 @@ const Recommendation = () => {
                     <div className="result-stat">
                       <span className="stat-label">Fuel</span>
                       <span className="stat-value" style={{ fontSize: '0.78rem' }}>
-                        {car.fuel_type || formData.fuel_type}
+                        {car.fuel_type}
                       </span>
                     </div>
                     <div className="result-stat">
                       <span className="stat-label">Segment</span>
                       <span className="stat-value" style={{ fontSize: '0.78rem' }}>
-                        {car.segment || formData.purpose}
+                        {car.segment}
                       </span>
                     </div>
                   </div>
