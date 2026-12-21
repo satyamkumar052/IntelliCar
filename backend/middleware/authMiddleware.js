@@ -1,25 +1,29 @@
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import User from '../models/User.js';
 
-//checks if user is verifed
-
-export const protect = async (req, res, next) => {
-  let token;
-
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-    try {
-      token = req.headers.authorization.split(' ')[1];
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      req.user = await User.findById(decoded.id).select('-password');
-      next();
-    } catch (error) {
-      console.error(error);
-      res.status(401).json({ success: false, message: 'Not authorized, token failed' });
-    }
+export async function authenticate(token) {
+  if (typeof token !== 'string' || !token) return null;
+  let payload;
+  try {
+    payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+  } catch {
+    return null;
   }
+  if (!mongoose.isObjectIdOrHexString(payload.id) || !Number.isFinite(payload.exp)) return null;
+  const user = await User.findById(payload.id).select('-password');
+  if (!user || user.sessionVersion !== (payload.version ?? 0)) return null;
+  return { user, expires: payload.exp * 1000 };
+}
 
-  if (!token) {
-    res.status(401).json({ success: false, message: 'Not authorized, no token' });
+export async function protect(req, res, next) {
+  try {
+    const token = req.headers.authorization?.match(/^Bearer (\S+)$/i)?.[1];
+    const session = await authenticate(token);
+    if (!session) return res.status(401).json({ success: false, code: 'SESSION_INVALID', message: 'Please log in again.' });
+    req.user = session.user;
+    next();
+  } catch (error) {
+    next(error);
   }
-};
-
+}

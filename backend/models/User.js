@@ -2,23 +2,23 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';
 
 const userSchema = new mongoose.Schema({
-  name: { type: String, required: true },
-  email: { type: String, required: true, unique: true },
-  password: { type: String, required: true },
-  phone: { type: String },
-  address: { type: String },
-  role: { type: String, enum: ['user', 'admin'], default: 'user' }
-}, { timestamps: true });
+  name: { type: String, required: true, trim: true, minlength: 2, maxlength: 100 },
+  email: { type: String, required: true, unique: true, trim: true, maxlength: 254 },
+  password: { type: String, required: true, select: false },
+  phone: { type: String, maxlength: 30 },
+  address: { type: String, maxlength: 500 },
+  role: { type: String, enum: ['user', 'admin'], default: 'user' },
+  sessionVersion: { type: Number, default: 0 },
+}, { timestamps: true, optimisticConcurrency: true });
 
-userSchema.pre('save', async function(next) {
-  if (!this.isModified('password')) return next();
-  const salt = await bcrypt.genSalt(12);
-  this.password = await bcrypt.hash(this.password, salt);
-  next();
+userSchema.index({ email: 1 }, { name: 'email_case_insensitive', collation: { locale: 'en', strength: 2 } });
+userSchema.pre('save', async function () {
+  if (!this.isModified('password')) return;
+  this.password = await bcrypt.hash(this.password, 12);
+  if (!this.isNew) this.sessionVersion += 1;
 });
-
-userSchema.methods.matchPassword = async function(enteredPassword) {
-  return await bcrypt.compare(enteredPassword, this.password);
+userSchema.methods.matchPassword = function (password) {
+  return typeof password === 'string' && password.length > 0 && bcrypt.compare(password, this.password);
 };
 
 export default mongoose.model('User', userSchema);

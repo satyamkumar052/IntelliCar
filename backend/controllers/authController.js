@@ -1,170 +1,96 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 
-const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
-    expiresIn: '7d',
-  });
-};
-
-// @desc    Register a new user
-// @route   POST /api/auth/register
-// @access  Public
-const registerUser = async (req, res) => {
-  try {
-    const { name, email, password, phone, address } = req.body;
-
-    const userExists = await User.findOne({ email });
-
-    if (userExists) {
-      return res.status(400).json({ success: false, message: 'User already exists' });
-    }
-
-    const user = await User.create({
-      name,
-      email,
-      password,
-      phone,
-      address,
-    });
-
-    if (user) {
-      res.status(201).json({
-        success: true,
-        data: {
-          _id: user._id,
-          name: user.name,
-          email: user.email,
-          phone: user.phone,
-          address: user.address,
-          role: user.role,
-          token: generateToken(user._id),
-        }
-      });
-    } else {
-      res.status(400).json({ success: false, message: 'Invalid user data' });
-    }
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+function profile(user, issueToken = false) {
+  const { _id, name, email, phone, address, role } = user;
+  const data = { _id, name, email, phone, address, role };
+  if (issueToken) {
+    data.token = jwt.sign({ id: _id, version: user.sessionVersion }, process.env.JWT_SECRET, { expiresIn: '7d' });
   }
-};
+  return { success: true, data };
+}
 
-// @desc    Auth user & get token
-// @route   POST /api/auth/login
-// @access  Public
-const loginUser = async (req, res) => {
+function normalizeEmail(value) {
+  if (typeof value !== 'string') return null;
+  const email = value.trim().toLowerCase();
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+}
+
+const findEmail = email => User.findOne({ email }).collation({ locale: 'en', strength: 2 });
+const invalid = (res, message) => res.status(400).json({ success: false, message });
+const passwordError = 'Use at least 8 characters, an uppercase letter and a number, up to 72 bytes.';
+const validPassword = value => typeof value === 'string' && value.length >= 8 &&
+  Buffer.byteLength(value) <= 72 && /[A-Z]/.test(value) && /[0-9]/.test(value);
+
+function checkDetails(body) {
+  if ('name' in body && (typeof body.name !== 'string' || body.name.trim().length < 2 || body.name.trim().length > 100)) return 'Name must have 2 to 100 characters.';
+  if ('phone' in body && (typeof body.phone !== 'string' || (body.phone && !/^\+?\d{7,15}$/.test(body.phone.replace(/\s/g, ''))))) return 'Enter a valid phone number.';
+  if ('address' in body && (typeof body.address !== 'string' || body.address.length > 500)) return 'Enter a shorter address.';
+}
+
+export async function registerUser(req, res, next) {
   try {
-    const { email, password } = req.body;
+    const { name, password, phone, address } = req.body;
+    const email = normalizeEmail(req.body.email);
+    if (!email || !name) return invalid(res, 'Enter your name and a valid email.');
+    const error = checkDetails(req.body);
+    if (error) return invalid(res, error);
+    if (!validPassword(password)) return invalid(res, passwordError);
+    if (await findEmail(email)) return res.status(409).json({ success: false, message: 'This email is already registered.' });
+    const user = await User.create({ name, email, password, phone, address });
+    res.status(201).json(profile(user, true));
+  } catch (error) { next(error); }
+}
 
-    const user = await User.findOne({ email });
-
-    if (user && (await user.matchPassword(password))) {
-      res.json({
-        success: true,
-        data: {
-          _id: user._id,
-          name: user.name,
-          email: user.email,
-          phone: user.phone,
-          address: user.address,
-          role: user.role,
-          token: generateToken(user._id),
-        }
-      });
-    } else {
-      res.status(401).json({ success: false, message: 'Invalid email or password' });
+export async function loginUser(req, res, next) {
+  try {
+    const email = normalizeEmail(req.body.email);
+    const user = email && await findEmail(email).select('+password');
+    if (!user || !await user.matchPassword(req.body.password)) {
+      return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-};
+    res.json(profile(user, true));
+  } catch (error) { next(error); }
+}
 
-// @desc    Get user profile
-// @route   GET /api/auth/me
-// @access  Private
-const getUserProfile = async (req, res) => {
+export function getUserProfile(req, res) {
+  res.json(profile(req.user));
+}
+
+export async function verifyPassword(req, res, next) {
   try {
-    const user = await User.findById(req.user._id);
-
-    if (user) {
-      res.json({
-        success: true,
-        data: {
-          _id: user._id,
-          name: user.name,
-          email: user.email,
-          phone: user.phone,
-          address: user.address,
-          role: user.role,
-        }
-      });
-    } else {
-      res.status(404).json({ success: false, message: 'User not found' });
+    const user = await User.findById(req.user._id).select('+password');
+    if (!user || !await user.matchPassword(req.body.password)) {
+      return res.status(401).json({ success: false, message: 'Incorrect password.' });
     }
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-};
+    res.json({ success: true });
+  } catch (error) { next(error); }
+}
 
-// @desc    Verify current user's password
-// @route   POST /api/auth/verify-password
-// @access  Private
-const verifyPassword = async (req, res) => {
+export async function updateUserProfile(req, res, next) {
   try {
-    const user = await User.findById(req.user._id);
-    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
-
-    const isMatch = await user.matchPassword(req.body.password);
-    if (isMatch) {
-      return res.json({ success: true });
-    } else {
-      return res.status(401).json({ success: false, message: 'Incorrect password' });
-    }
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-};
-
-// @desc    Update user profile
-// @route   PUT /api/auth/profile
-// @access  Private
-const updateUserProfile = async (req, res) => {
-  try {
-    const user = await User.findById(req.user._id);
-
-    if (user) {
-      user.name = req.body.name || user.name;
-      user.email = req.body.email || user.email;
-      user.phone = req.body.phone || user.phone;
-      user.address = req.body.address || user.address;
-
+    const error = checkDetails(req.body);
+    if (error) return invalid(res, error);
+    const user = await User.findById(req.user._id).select('+password');
+    if (!user || req.user.sessionVersion !== user.sessionVersion) return res.sendStatus(401);
+    const email = 'email' in req.body ? normalizeEmail(req.body.email) : user.email;
+    if (!email) return invalid(res, 'Enter a valid email address.');
+    const changingEmail = email !== user.email.toLowerCase();
+    if (req.body.password || changingEmail) {
+      if (!await user.matchPassword(req.body.currentPassword)) return invalid(res, 'Enter the correct current password.');
+      if (changingEmail) {
+        if (await findEmail(email)) return invalid(res, 'This email is already registered.');
+        user.email = email;
+      }
       if (req.body.password) {
-        if (req.body.password.length < 8) {
-          return res.status(400).json({ success: false, message: 'Password must be at least 8 characters.' });
-        }
+        if (!validPassword(req.body.password)) return invalid(res, passwordError);
         user.password = req.body.password;
       }
-
-      const updatedUser = await user.save();
-
-      res.json({
-        success: true,
-        data: {
-          _id: updatedUser._id,
-          name: updatedUser.name,
-          email: updatedUser.email,
-          phone: updatedUser.phone,
-          address: updatedUser.address,
-          role: updatedUser.role,
-          token: generateToken(updatedUser._id),
-        }
-      });
-    } else {
-      res.status(404).json({ success: false, message: 'User not found' });
     }
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-};
-
-export { registerUser, loginUser, getUserProfile, updateUserProfile, verifyPassword };
+    for (const key of ['name', 'phone', 'address']) {
+      if (key in req.body) user[key] = req.body[key].trim();
+    }
+    await user.save();
+    res.json(profile(user, Boolean(req.body.password)));
+  } catch (error) { next(error); }
+}
