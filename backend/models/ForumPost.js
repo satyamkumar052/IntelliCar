@@ -4,11 +4,13 @@ const ForumPostSchema = new mongoose.Schema(
   {
     title: {
       type: String,
+      maxlength: 150,
       required: true,
       trim: true,
     },
     content: {
       type: String,
+      maxlength: 8000,
       required: true,
     },
     author: {

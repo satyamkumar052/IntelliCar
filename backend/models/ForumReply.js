@@ -9,6 +9,7 @@ const ForumReplySchema = new mongoose.Schema(
     },
     content: {
       type: String,
+      maxlength: 8000,
       required: true,
     },
     author: {
@@ -20,4 +21,5 @@ const ForumReplySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+ForumReplySchema.index({ post: 1, createdAt: 1 });
 export default mongoose.model('ForumReply', ForumReplySchema);

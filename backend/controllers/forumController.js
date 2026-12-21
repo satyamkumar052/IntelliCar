@@ -4,34 +4,39 @@ import ForumReply from '../models/ForumReply.js';
 // @desc    Get all forum posts
 // @route   GET /api/forum
 // @access  Private
-export const getPosts = async (req, res) => {
+export const getPosts = async (req, res, next) => {
   try {
     const posts = await ForumPost.find()
       .populate('author', 'name _id')
       .sort({ createdAt: -1 });
 
-    const postsWithReplyCount = await Promise.all(
-      posts.map(async (post) => {
-        const count = await ForumReply.countDocuments({ post: post._id });
-        return { ...post._doc, replyCount: count };
-      })
-    );
+    const counts = await ForumReply.aggregate([
+      { $group: { _id: '$post', count: { $sum: 1 } } }
+    ]);
+    const byPost = new Map(counts.map(row => [String(row._id), row.count]));
+    const postsWithReplyCount = posts.map(post => ({
+      ...post.toObject(), replyCount: byPost.get(String(post._id)) || 0
+    }));
 
     res.json({ success: true, data: postsWithReplyCount });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    next(error);
   }
 };
 
 // @desc    Create a new formulation post
 // @route   POST /api/forum
 // @access  Private
-export const createPost = async (req, res) => {
+export const createPost = async (req, res, next) => {
   try {
     const { title, content, tags } = req.body;
 
-    if (!title || !content) {
+    if (typeof title !== 'string' || !title.trim() || typeof content !== 'string' || !content.trim()) {
       return res.status(400).json({ success: false, message: 'Title and content are required' });
+    }
+
+    if (tags && (!Array.isArray(tags) || tags.length > 12 || tags.some(tag => typeof tag !== 'string' || tag.length > 40))) {
+      return res.status(400).json({ message: 'Use up to 12 tags of 40 characters each.' });
     }
 
     const post = await ForumPost.create({
@@ -50,14 +55,14 @@ export const createPost = async (req, res) => {
 
     res.status(201).json({ success: true, data: populatedPost });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    next(error);
   }
 };
 
 // @desc    Get post by ID with replies
 // @route   GET /api/forum/:id
 // @access  Private
-export const getPostById = async (req, res) => {
+export const getPostById = async (req, res, next) => {
   try {
     const post = await ForumPost.findById(req.params.id).populate('author', 'name _id');
 
@@ -71,18 +76,18 @@ export const getPostById = async (req, res) => {
 
     res.json({ success: true, data: { post, replies } });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    next(error);
   }
 };
 
 // @desc    Add a reply to a post
 // @route   POST /api/forum/:id/reply
 // @access  Private
-export const addReply = async (req, res) => {
+export const addReply = async (req, res, next) => {
   try {
     const { content } = req.body;
 
-    if (!content) {
+    if (typeof content !== 'string' || !content.trim()) {
       return res.status(400).json({ success: false, message: 'Reply content is required' });
     }
 
@@ -110,14 +115,14 @@ export const addReply = async (req, res) => {
 
     res.status(201).json({ success: true, data: populatedReply });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    next(error);
   }
 };
 
 // @desc    Mark post as resolved
 // @route   PUT /api/forum/:id/resolve
 // @access  Private
-export const resolvePost = async (req, res) => {
+export const resolvePost = async (req, res, next) => {
   try {
     const post = await ForumPost.findById(req.params.id);
     if (!post) {
@@ -138,6 +143,6 @@ export const resolvePost = async (req, res) => {
 
     res.json({ success: true, message: 'Discussion marked as solved' });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    next(error);
   }
 };
