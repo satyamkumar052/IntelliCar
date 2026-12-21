@@ -22,7 +22,7 @@ IntelliCar helps drivers in India keep track of their vehicles, renewal dates an
 
 Each matching preference contributes 25 points. A score of 75 means three of your four preferences matched. IntelliCar breaks ties by nearest-neighbour distance and then price.
 
-The [catalogue](ai-service/data/cars_dataset.csv) contains 50 sample vehicles. Prices and ratings are illustrative. The index excludes the [synthetic dataset](ai-service/data/synthetic_cars.csv). After changing the catalogue, run `train_model.py` again and restart the AI service.
+The [catalogue](ai-service/data/cars_dataset.csv) contains 50 sample vehicles. Prices and ratings are illustrative. The index excludes the [synthetic dataset](ai-service/data/synthetic_cars.csv). If the matching service is unavailable, the browser applies the same scoring rules to a bundled copy and labels the result. After changing the catalogue, run `train_model.py` in a full checkout, include the regenerated [browser catalogue](frontend/src/carCatalog.json) in your commit and restart the AI service.
 
 ## Quick start
 
@@ -122,6 +122,10 @@ Set-Location ai-service
 The browser suite starts a temporary app on port 5183 and exercises desktop and mobile workflows. Keep the AI service running for the recommendation and chat checks, or omit `TEST_AI_URL` to skip those checks. The API and browser tests use disposable databases and uploads. The tests simulate email delivery and Tesseract output.
 
 ## Deployment
+
+Deploy the AI service and API before the frontend. For the existing Render setup, use `VITE_API_URL=https://intellicar.onrender.com/api` on the frontend and `CLIENT_ORIGIN=https://intellicarr.onrender.com` on the API.
+
+Confirm that `GET /api/health` returns HTTP 200 and the two authenticated routes `GET /api/documents` and `POST /api/recommend` return HTTP 401 without a token. A 404 on these routes means the frontend is reaching an incompatible API. The dashboard can read older per-car document lists during an upgrade.
 
 1. Run `npm run build --prefix frontend` and serve `frontend/dist` over HTTPS. Route client-side paths to `index.html`. Forward `/api` and `/socket.io` to Express, including WebSocket upgrades.
 2. If the API has its own origin, set `VITE_API_URL` in `frontend/.env` to the full API URL ending in `/api` **before building**. Add the web app’s origin to `CLIENT_ORIGIN`. Keep secrets out of frontend variables.
