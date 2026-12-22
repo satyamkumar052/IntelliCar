@@ -184,6 +184,55 @@ test('only completed payments count as spending', async () => {
   assert.equal((await request('/payments/stats', bob)).totalSpent, 0);
 });
 
+test('IntelliBot sends complete turns to Helium and saves only finished, visible replies', async t => {
+  process.env.GENAI_API_KEY = 'test-only';
+  t.after(() => { delete process.env.GENAI_API_KEY; });
+  const localFetch = globalThis.fetch;
+  const requests = [];
+  const replies = [
+    Response.json({ candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [
+      { thought: true, text: 'Internal summary' }, { text: 'Check the ' }, { text: 'owner’s manual.' },
+    ] } }] }),
+    Response.json({ promptFeedback: { blockReason: 'SAFETY' } }),
+    Response.json({ candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: 'Partial' }] } }] }),
+    Response.json({ error: { code: 429, message: 'Private provider details' } }, { status: 429 }),
+  ];
+  t.mock.method(globalThis, 'fetch', (url, options) => {
+    if (String(url).startsWith(server.origin + '/')) return localFetch(url, options);
+    requests.push({ url: String(url), headers: new Headers(options.headers), body: JSON.parse(options.body) });
+    return Promise.resolve(replies.shift());
+  });
+
+  const threadId = 'long-chat';
+  const messages = Array.from({ length: 12 }, (_, i) => [
+    { role: 'user', content: 'Question ' + i }, { role: 'assistant', content: 'Answer ' + i },
+  ]).flat();
+  await Thread.create({ user: alice._id, threadId, messages });
+  const body = { threadId, message: 'When should I service my car?' };
+  await request('/chat', null, 'POST', body, 401);
+  await request('/chat', bob, 'POST', body, 404);
+  assert.equal(requests.length, 0);
+  const result = await request('/chat', alice, 'POST', body);
+  assert.equal(result.response, 'Check the owner’s manual.');
+  const call = requests[0];
+  assert.equal(call.url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent');
+  assert.equal(call.headers.get('x-goog-api-key'), 'test-only');
+  assert.equal(call.body.generationConfig.thinkingConfig.thinkingLevel, 'MINIMAL');
+  assert.equal(call.body.contents.length, 23);
+  assert.deepEqual(call.body.contents[0], { role: 'user', parts: [{ text: 'Question 1' }] });
+  assert.deepEqual(call.body.contents.at(-2), { role: 'model', parts: [{ text: 'Answer 11' }] });
+  assert.deepEqual(call.body.contents.at(-1), { role: 'user', parts: [{ text: body.message }] });
+
+  for (const expected of [/temporarily unavailable/, /temporarily unavailable/, /request limit/]) {
+    const failure = await request('/chat', alice, 'POST', body, 503);
+    assert.match(failure.error, expected);
+    assert.doesNotMatch(failure.error, /Private provider details|test-only/);
+  }
+  const { thread } = await request('/chat/' + threadId, alice);
+  assert.equal(thread.messages.length, messages.length + 2);
+  assert.equal(thread.messages.at(-1).content, result.response);
+});
+
 test('chat threads are private and only the forum author resolves discussions', async () => {
   await Thread.create({ user: alice._id, threadId: 'one', messages: [] });
   await request('/chat/one', null, 'GET', null, 401);
