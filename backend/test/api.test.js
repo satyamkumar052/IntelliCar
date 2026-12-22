@@ -44,9 +44,11 @@ before(async () => {
 });
 after(async () => server?.close());
 
-test('only the paired Render site is allowed by default on the hosted API', () => {
-  const hosted = { RENDER_EXTERNAL_HOSTNAME: 'intellicar.onrender.com' };
-  assert.deepEqual(clientOrigins(hosted), ['https://intellicarr.onrender.com']);
+test('Render accepts only configured origins and local development retains its defaults', () => {
+  const hosted = { RENDER_EXTERNAL_HOSTNAME: 'example-api.onrender.com' };
+  assert.deepEqual(clientOrigins(hosted), []);
+  assert.deepEqual(clientOrigins({ ...hosted, CLIENT_ORIGIN: 'https://example-web.onrender.com' }),
+    ['https://example-web.onrender.com']);
   assert.deepEqual(clientOrigins({ ...hosted, CLIENT_ORIGIN: 'https://other.test/, https://site.test' }),
     ['https://other.test', 'https://site.test']);
   assert.deepEqual(clientOrigins({}), ['http://localhost:5173', 'http://127.0.0.1:5173']);

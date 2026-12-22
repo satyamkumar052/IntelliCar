@@ -17,10 +17,8 @@ import { protect } from './middleware/authMiddleware.js';
 import axios from 'axios';
 
 export function clientOrigins(env) {
-  // Only this API host is paired with the existing Render frontend.
-  const defaults = env.RENDER_EXTERNAL_HOSTNAME === 'intellicar.onrender.com'
-    ? 'https://intellicarr.onrender.com'
-    : 'http://localhost:5173,http://127.0.0.1:5173';
+  // Render supplies the paired site's URL through CLIENT_ORIGIN in the Blueprint.
+  const defaults = env.RENDER_EXTERNAL_HOSTNAME ? '' : 'http://localhost:5173,http://127.0.0.1:5173';
   return (env.CLIENT_ORIGIN || defaults).split(',')
     .map(origin => origin.trim().replace(/\/+$/, '')).filter(Boolean);
 }
