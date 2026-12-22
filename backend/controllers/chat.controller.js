@@ -1,6 +1,9 @@
 import Thread from "../models/thread.model.js";
 import getGeminiResponse from "../utils/gemini.js";
 
+// Keep whole user/assistant pairs when trimming the context for a new question.
+const HISTORY_PAIRS = 11;
+
 // @route   POST /api/chat
 // @desc    Send a message to the AI and save the conversation thread
 export const sendMessage = async (req, res) => {
@@ -14,7 +17,7 @@ export const sendMessage = async (req, res) => {
         let thread;
         if (threadId) {
             // Find existing thread
-            thread = await Thread.findOne({ threadId, user: req.user._id }).slice('messages', -24);
+            thread = await Thread.findOne({ threadId, user: req.user._id }).slice('messages', -2 * HISTORY_PAIRS);
             if (!thread) {
                 return res.status(404).json({ success: false, error: "Thread not found" });
             }
@@ -28,7 +31,7 @@ export const sendMessage = async (req, res) => {
         thread.messages.push({ role: "user", content: message });
 
         // Get AI response
-        const aiResponse = await getGeminiResponse(thread.messages.slice(-24));
+        const aiResponse = await getGeminiResponse(thread.messages);
 
         // Add AI response as assistant
         thread.messages.push({ role: "assistant", content: aiResponse });
@@ -53,10 +56,10 @@ export const sendMessage = async (req, res) => {
     } catch (error) {
         console.error('Chat service unavailable:', error.name);
         
-        let errorMessage = "Chat is temporarily unavailable. Please try again later.";
-        if (error.message.includes('429') || error.message.includes('quota') || error.message.includes('RESOURCE_EXHAUSTED')) {
-            errorMessage = "The AI is currently receiving too many requests (Free Tier Limit). Please wait about a minute and try again.";
-        }
+        const limited = error.status === 429 || error.response?.status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(error.message);
+        const errorMessage = limited
+            ? "IntelliBot has reached its request limit. Please try again later."
+            : "Chat is temporarily unavailable. Please try again later.";
 
         res.status(503).json({ success: false, error: errorMessage });
     }
