@@ -1,51 +1,131 @@
-brand,model,purpose,budget_range,fuel_type,seating,price,rating
-Maruti,Swift,Commute,Low,Petrol,5,600000,4.2
-Hyundai,i20,Commute,Medium,Petrol,5,750000,4.3
-Tata,Nexon,Family,Medium,Petrol,5,900000,4.6
-Mahindra,XUV700,Family,High,Diesel,7,1800000,4.8
-Kia,Seltos,Family,Medium,Diesel,5,1200000,4.5
-Toyota,Innova,Family,High,Diesel,7,2000000,4.7
-Honda,City,Commute,Medium,Petrol,5,1100000,4.4
-Maruti,Ertiga,Family,Medium,CNG,7,1000000,4.3
-Tata,Punch,City,Low,Petrol,5,650000,4.5
-Hyundai,Creta,Family,Medium,Petrol,5,1300000,4.6
-MG,Hector,Family,High,Diesel,5,1600000,4.4
-Skoda,Slavia,Performance,High,Petrol,5,1400000,4.6
-VW,Virtus,Performance,High,Petrol,5,1450000,4.7
-Tata,Tiago,City,Low,CNG,5,550000,4.2
-Maruti,Baleno,Commute,Low,Petrol,5,700000,4.1
-Hyundai,Verna,Performance,Medium,Petrol,5,1250000,4.5
-Kia,Sonet,City,Low,Petrol,5,800000,4.4
-Mahindra,Thar,Offroad,Medium,Diesel,4,1400000,4.6
-Tata,Harrier,Family,High,Diesel,5,1700000,4.5
-Toyota,Fortuner,Offroad,High,Diesel,7,3500000,4.7
-Honda,Amaze,Commute,Low,Petrol,5,750000,4.2
-Hyundai,Aura,City,Low,CNG,5,700000,4.1
-Renault,Kiger,City,Low,Petrol,5,650000,4.0
-Nissan,Magnite,City,Low,Petrol,5,650000,4.1
-MG,Astor,Family,Medium,Petrol,5,1200000,4.3
-Maruti,Brezza,City,Medium,Petrol,5,950000,4.4
-Tata,Safari,Family,High,Diesel,7,2000000,4.6
-Jeep,Compass,Offroad,High,Diesel,5,2200000,4.5
-Kia,Carens,Family,Medium,Diesel,7,1250000,4.4
-Hyundai,Venue,City,Medium,Petrol,5,850000,4.3
-Mahindra,Scorpio,Offroad,Medium,Diesel,7,1500000,4.6
-Maruti,GrandVitara,Family,Medium,Hybrid,5,1100000,4.5
-Toyota,Hyryder,Family,Medium,Hybrid,5,1200000,4.4
-VW,Taigun,Performance,Medium,Petrol,5,1300000,4.5
-Skoda,Kushaq,Performance,Medium,Petrol,5,1250000,4.4
-Tata,Altroz,Commute,Low,Diesel,5,750000,4.5
-Hyundai,Tucson,Family,High,Diesel,5,2800000,4.7
-Citroen,C3,City,Low,Petrol,5,650000,4.0
-Toyota,Camry,Luxury,High,Hybrid,5,4500000,4.8
-Honda,Elevate,Family,Medium,Petrol,5,1200000,4.4
-Maruti,Jimny,Offroad,Medium,Petrol,4,1300000,4.3
-Mahindra,XUV300,City,Medium,Petrol,5,900000,4.5
-Tata,Tigor,City,Low,CNG,5,650000,4.2
-Hyundai,Alcazar,Family,High,Diesel,7,1800000,4.5
-Kia,EV6,Performance,High,Electric,5,6500000,4.8
-Tata,NexonEV,City,Medium,Electric,5,1500000,4.6
-MG,ZSEV,City,High,Electric,5,2200000,4.5
-Hyundai,Ioniq5,Luxury,High,Electric,5,4600000,4.9
-BYD,Atto3,Family,High,Electric,5,3400000,4.6
-Volvo,XC40Recharge,Luxury,High,Electric,5,5500000,4.8
+brand,model,purpose,also_for,fuel_type,seating,price,body_style,transmission,legacy_rating
+BYD,Atto 3,Family,Commute,Electric,5,3400000,SUV,Automatic,4.6
+BYD,eMAX 7,Family,Commute,Electric,7,2750000,MPV,Automatic,
+BYD,Seal,Performance,Luxury,Electric,5,4150000,Sedan,Automatic,
+BYD,Sealion 7,Luxury,Performance,Electric,5,4190000,SUV,Automatic,
+Citroen,Aircross,Family,City,Petrol,7,1350000,SUV,Automatic,
+Citroen,Basalt,Family,Commute,Petrol,5,1280000,SUV,Automatic,
+Citroen,C3,City,Commute,Petrol,5,650000,Hatchback,Manual,4.0
+Citroen,eC3,City,Commute,Electric,5,1200000,Hatchback,Automatic,
+Honda,Amaze,Commute,City,Petrol,5,750000,Sedan,Automatic,4.2
+Honda,City,Commute,Family,Petrol,5,1100000,Sedan,Automatic,4.4
+Honda,City e:HEV,Commute,Family,Hybrid,5,2050000,Sedan,Automatic,
+Honda,Elevate,Family,Commute,Petrol,5,1200000,SUV,Automatic,4.4
+Hyundai,Alcazar,Family,Luxury,Diesel,7,1800000,SUV,Automatic,4.5
+Hyundai,Alcazar 6S,Family,Luxury,Petrol,6,2050000,SUV,Automatic,
+Hyundai,Aura,City,Commute,CNG,5,700000,Sedan,Manual,4.1
+Hyundai,Aura AMT,Commute,Family,Petrol,5,790000,Sedan,Automatic,
+Hyundai,Creta,Family,Commute,Petrol,5,1300000,SUV,Automatic,4.6
+Hyundai,Creta Electric,Family,Commute,Electric,5,1850000,SUV,Automatic,
+Hyundai,Creta N Line,Performance,Family,Petrol,5,1850000,SUV,Automatic,
+Hyundai,Exter,City,Family,Petrol,5,810000,SUV,Automatic,
+Hyundai,Exter CNG,Commute,City,CNG,5,850000,SUV,Manual,
+Hyundai,Grand i10 Nios,City,Commute,Petrol,5,710000,Hatchback,Automatic,
+Hyundai,Grand i10 Nios CNG,Commute,City,CNG,5,760000,Hatchback,Manual,
+Hyundai,i20,Commute,City,Petrol,5,750000,Hatchback,Automatic,4.3
+Hyundai,i20 N Line,Performance,City,Petrol,5,1120000,Hatchback,Automatic,
+Hyundai,Ioniq 5,Luxury,Performance,Electric,5,4600000,SUV,Automatic,4.9
+Hyundai,Tucson,Family,Luxury,Diesel,5,2800000,SUV,Automatic,4.7
+Hyundai,Venue,City,Family,Petrol,5,850000,SUV,Manual,4.3
+Hyundai,Venue N Line,Performance,City,Petrol,5,1350000,SUV,Automatic,
+Hyundai,Verna,Performance,Family,Petrol,5,1250000,Sedan,Automatic,4.5
+Jeep,Compass,Offroad,Commute,Diesel,5,2200000,SUV,Automatic,4.5
+Kia,Carens,Family,Commute,Diesel,7,1250000,MPV,Manual,4.4
+Kia,Carens Clavis,Family,Commute,Petrol,7,1350000,MPV,Manual,
+Kia,Carens Clavis EV,Family,Commute,Electric,7,1950000,MPV,Automatic,
+Kia,Carnival,Luxury,Family,Diesel,7,6500000,MPV,Automatic,
+Kia,EV6,Performance,Luxury,Electric,5,6500000,SUV,Automatic,4.8
+Kia,EV9,Luxury,Family,Electric,6,13000000,SUV,Automatic,
+Kia,Seltos,Family,Commute,Diesel,5,1200000,SUV,Manual,4.5
+Kia,Sonet,City,Commute,Petrol,5,800000,SUV,Manual,4.4
+Kia,Sonet AT,City,Commute,Diesel,5,1250000,SUV,Automatic,
+Kia,Syros,Family,City,Petrol,5,1280000,SUV,Automatic,
+Mahindra,BE 6,Performance,Commute,Electric,5,1950000,SUV,Automatic,
+Mahindra,Bolero,Family,Commute,Diesel,7,1000000,SUV,Manual,
+Mahindra,Bolero Neo,Family,Commute,Diesel,7,1120000,SUV,Manual,
+Mahindra,Bolero Neo Plus,Family,Commute,Diesel,9,1280000,SUV,Manual,
+Mahindra,Scorpio N,Family,Performance,Petrol,7,1750000,SUV,Automatic,
+Mahindra,Scorpio N 4WD,Offroad,Family,Diesel,7,1950000,SUV,Manual,4.6
+Mahindra,Thar,Offroad,Performance,Diesel,4,1400000,SUV,Manual,4.6
+Mahindra,Thar Roxx,Offroad,Family,Diesel,5,2150000,SUV,Manual,
+Mahindra,XEV 9e,Luxury,Performance,Electric,5,2350000,SUV,Automatic,
+Mahindra,XEV 9S,Family,Luxury,Electric,7,2250000,SUV,Automatic,
+Mahindra,XUV 3XO,City,Family,Petrol,5,1080000,SUV,Automatic,
+Mahindra,XUV 3XO EV,City,Commute,Electric,5,1450000,SUV,Automatic,
+Mahindra,XUV 7XO,Family,Luxury,Diesel,7,2100000,SUV,Automatic,
+Mahindra,XUV300,City,Commute,Petrol,5,900000,SUV,Manual,4.5
+Mahindra,XUV700,Family,Luxury,Diesel,7,1800000,SUV,Automatic,4.8
+Maruti,Alto K10,City,Commute,Petrol,5,420000,Hatchback,Manual,
+Maruti,Baleno,Commute,City,Petrol,5,700000,Hatchback,Manual,4.1
+Maruti,Baleno S-CNG,City,Commute,CNG,5,790000,Hatchback,Manual,
+Maruti,Brezza,City,Family,Petrol,5,950000,SUV,Manual,4.4
+Maruti,Brezza S-CNG,Family,City,CNG,5,1050000,SUV,Manual,
+Maruti,Celerio,City,Commute,Petrol,5,610000,Hatchback,Automatic,
+Maruti,Dzire,Family,Commute,Petrol,5,820000,Sedan,Automatic,
+Maruti,Dzire S-CNG,Commute,Family,CNG,5,850000,Sedan,Manual,
+Maruti,e Vitara,Family,City,Electric,5,1850000,SUV,Automatic,
+Maruti,Ertiga,Family,Commute,CNG,7,1000000,MPV,Manual,4.3
+Maruti,Ertiga AT,Family,Commute,Petrol,7,1200000,MPV,Automatic,
+Maruti,Fronx,City,Commute,Petrol,5,910000,SUV,Automatic,
+Maruti,Fronx S-CNG,Commute,City,CNG,5,880000,SUV,Manual,
+Maruti,Grand Vitara,Family,Commute,Hybrid,5,1750000,SUV,Automatic,4.5
+Maruti,Invicto,Family,Luxury,Hybrid,7,2600000,MPV,Automatic,
+Maruti,Jimny,Offroad,City,Petrol,4,1300000,SUV,Manual,4.3
+Maruti,Swift,Commute,City,Petrol,5,600000,Hatchback,Manual,4.2
+Maruti,Swift S-CNG,Commute,City,CNG,5,810000,Hatchback,Manual,
+Maruti,Victoris,Family,Commute,Hybrid,5,1750000,SUV,Automatic,
+Maruti,Wagon R,Commute,City,Petrol,5,580000,Hatchback,Automatic,
+Maruti,Wagon R S-CNG,Commute,City,CNG,5,630000,Hatchback,Manual,
+Maruti,XL6,Family,Commute,Petrol,6,1350000,MPV,Automatic,
+Maruti,XL6 S-CNG,Family,Commute,CNG,6,1250000,MPV,Manual,
+MG,Astor,Family,City,Petrol,5,1200000,SUV,Automatic,4.3
+MG,Comet EV,City,Commute,Electric,4,780000,Hatchback,Automatic,
+MG,Hector,Family,Luxury,Diesel,5,1600000,SUV,Manual,4.4
+MG,Windsor EV,Family,City,Electric,5,1450000,MPV,Automatic,
+MG,ZS EV,City,Commute,Electric,5,2200000,SUV,Automatic,4.5
+Nissan,Magnite,City,Commute,Petrol,5,650000,SUV,Manual,4.1
+Renault,Kiger,City,Commute,Petrol,5,650000,SUV,Manual,4.0
+Renault,Kwid,City,Commute,Petrol,5,530000,Hatchback,Automatic,
+Renault,Triber,Family,City,Petrol,7,790000,MPV,Manual,
+Skoda,Kodiaq,Luxury,Family,Petrol,7,4650000,SUV,Automatic,
+Skoda,Kushaq,Performance,Family,Petrol,5,1250000,SUV,Manual,4.4
+Skoda,Kylaq,City,Family,Petrol,5,970000,SUV,Automatic,
+Skoda,Octavia RS,Performance,Luxury,Petrol,5,4950000,Sedan,Automatic,
+Skoda,Slavia,Performance,Commute,Petrol,5,1400000,Sedan,Automatic,4.6
+Tata,Altroz,Commute,City,Diesel,5,750000,Hatchback,Manual,4.5
+Tata,Altroz DCA,Commute,Family,Petrol,5,960000,Hatchback,Automatic,
+Tata,Altroz iCNG,Commute,City,CNG,5,840000,Hatchback,Manual,
+Tata,Curvv,Family,Performance,Petrol,5,1350000,SUV,Automatic,
+Tata,Curvv EV,Performance,Family,Electric,5,1850000,SUV,Automatic,
+Tata,Harrier,Family,Commute,Diesel,5,1700000,SUV,Automatic,4.5
+Tata,Harrier EV,Family,Performance,Electric,5,2350000,SUV,Automatic,
+Tata,Nexon,Family,City,Petrol,5,900000,SUV,Manual,4.6
+Tata,Nexon EV,City,Family,Electric,5,1500000,SUV,Automatic,4.6
+Tata,Nexon iCNG,Family,Commute,CNG,5,1080000,SUV,Manual,
+Tata,Punch,City,Commute,Petrol,5,650000,SUV,Manual,4.5
+Tata,Punch EV,City,Family,Electric,5,1050000,SUV,Automatic,
+Tata,Punch iCNG,City,Commute,CNG,5,780000,SUV,Manual,
+Tata,Safari,Family,Luxury,Diesel,7,2000000,SUV,Automatic,4.6
+Tata,Tiago,City,Commute,CNG,5,550000,Hatchback,Manual,4.2
+Tata,Tiago AMT,City,Commute,Petrol,5,660000,Hatchback,Automatic,
+Tata,Tiago EV,City,Commute,Electric,5,790000,Hatchback,Automatic,
+Tata,Tigor,City,Commute,CNG,5,650000,Sedan,Manual,4.2
+Tata,Tigor EV,Commute,City,Electric,5,1250000,Sedan,Automatic,
+Toyota,Camry,Luxury,Commute,Hybrid,5,4500000,Sedan,Automatic,4.8
+Toyota,Fortuner,Offroad,Family,Diesel,7,3500000,SUV,Automatic,4.7
+Toyota,Glanza,Commute,City,Petrol,5,820000,Hatchback,Automatic,
+Toyota,Glanza E-CNG,Commute,City,CNG,5,870000,Hatchback,Manual,
+Toyota,Hilux,Offroad,Performance,Diesel,5,3350000,Pickup,Manual,
+Toyota,Innova Crysta,Family,Commute,Diesel,7,2000000,MPV,Manual,4.7
+Toyota,Innova Hycross,Family,Luxury,Hybrid,8,2850000,MPV,Automatic,
+Toyota,Innova Hycross GX,Family,Commute,Petrol,8,2050000,MPV,Automatic,
+Toyota,Legender,Offroad,Luxury,Diesel,7,4750000,SUV,Automatic,
+Toyota,Rumion,Family,Commute,Petrol,7,1240000,MPV,Automatic,
+Toyota,Rumion CNG,Family,Commute,CNG,7,1150000,MPV,Manual,
+Toyota,Urban Cruiser Ebella,Family,City,Electric,5,2360000,SUV,Automatic,
+Toyota,Urban Cruiser Hyryder,Family,Commute,Hybrid,5,1780000,SUV,Automatic,4.4
+Toyota,Urban Cruiser Taisor,City,Family,Petrol,5,995000,SUV,Automatic,
+Volkswagen,Taigun,Performance,Family,Petrol,5,1300000,SUV,Manual,4.5
+Volkswagen,Tiguan R-Line,Performance,Luxury,Petrol,5,4550000,SUV,Automatic,
+Volkswagen,Virtus,Performance,Commute,Petrol,5,1450000,Sedan,Automatic,4.7
+Volvo,XC40 Recharge,Luxury,City,Electric,5,5500000,SUV,Automatic,4.8
