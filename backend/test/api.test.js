@@ -1,11 +1,13 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdir } from 'node:fs/promises';
+import { readdir, writeFile, unlink } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fixture } from '../testing/fixture.js';
 import { clientOrigins } from '../app.js';
 import { day, today, parseDate, statusFor } from '../utils/dates.js';
 import { checkReminders } from '../jobs/reminderCron.js';
 import Thread from '../models/thread.model.js';
+import Document from '../models/Document.js';
 
 let server, alice, bob;
 
@@ -80,19 +82,64 @@ test('car ownership, upload validation, authenticated retrieval and file cleanup
   assert.equal(doc.status, 'unknown');
   assert.equal(doc.expiryDate, null);
   assert.equal(doc.fileUrl, undefined);
-  const [name] = await readdir(server.storage);
-  assert.ok(name);
-  assert.equal((await fetch(server.origin + '/uploads/' + name)).status, 404);
+  assert.equal(doc.fileData, undefined);
   const file = '/documents/' + doc._id + '/file';
   await request(file, null, 'GET', null, 401);
   await request(file, bob, 'GET', null, 404);
   const contents = await fetch(server.origin + '/api' + file, { headers: { Authorization: 'Bearer ' + alice.token } });
+  assert.equal(contents.headers.get('content-type'), 'application/pdf');
+  assert.equal(contents.headers.get('cache-control'), 'private, no-store');
   assert.equal(await contents.text(), '%PDF-1.4\n%%EOF');
+  assert.deepEqual(await readdir(server.storage), []);
   assert.equal((await request('/documents', bob)).length, 0);
   const updated = await request('/documents/' + doc._id, alice, 'PATCH', { expiryDate: '2021-03-01' });
   assert.equal(updated.status, 'expired');
   await request('/documents/' + doc._id, alice, 'DELETE');
+  await request(file, alice, 'GET', null, 404);
   assert.deepEqual(await readdir(server.storage), []);
+});
+
+test('images survive loss of local storage and stay out of document lists', async () => {
+  const car = await addCar('MH03VA0011');
+  const path = '/documents/' + car._id;
+  const bytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+yKukAAAAASUVORK5CYII=', 'base64');
+  const form = new FormData();
+  form.append('file', new Blob([bytes], { type: 'image/png' }), 'image.png');
+  form.append('docType', 'Other');
+  form.append('expiryDate', '2040-03-25');
+  const doc = await request(path, alice, 'POST', form, 201);
+  for (const list of [path, '/documents']) {
+    const [item] = await request(list, alice);
+    assert.equal(item._id, doc._id);
+    assert.equal(item.fileUrl, undefined);
+    assert.equal(item.fileData, undefined);
+  }
+  assert.equal((await Document.findById(doc._id)).fileData, undefined);
+  assert.deepEqual(await readdir(server.storage), []);
+  const file = '/documents/' + doc._id + '/file';
+  await request(file, bob, 'GET', null, 404);
+  const response = await fetch(server.origin + '/api' + file, { headers: { Authorization: 'Bearer ' + alice.token } });
+  assert.equal(response.headers.get('content-type'), 'image/png');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+  await request('/cars/' + car._id, alice, 'DELETE');
+  await request(file, alice, 'GET', null, 404);
+});
+
+test('legacy disk files remain private and a lost file is reported only to its owner', async () => {
+  const car = await addCar('MH03VA0012');
+  const name = 'file-1774551464000.jpg';
+  const bytes = Buffer.from('ffd8ffe0ffd9', 'hex');
+  await writeFile(join(server.storage, name), bytes);
+  const doc = await Document.create({ user: alice._id, car: car._id, docType: 'Other', fileUrl: '/uploads/' + name });
+  const file = '/documents/' + doc._id + '/file';
+  assert.equal((await fetch(server.origin + '/uploads/' + name)).status, 404);
+  const response = await fetch(server.origin + '/api' + file, { headers: { Authorization: 'Bearer ' + alice.token } });
+  assert.equal(response.headers.get('content-type'), 'image/jpeg');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+  await unlink(join(server.storage, name));
+  await request(file, alice, 'GET', null, 410);
+  await request(file, bob, 'GET', null, 404);
+  await request('/cars/' + car._id, alice, 'DELETE');
 });
 
 test('date parsing, automatic reminders, rescheduling, duplicate job and cascade cleanup', async () => {

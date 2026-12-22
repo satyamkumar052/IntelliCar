@@ -21,7 +21,14 @@ const documentSchema = new mongoose.Schema(
                 "Other",
             ],
         },
-        fileUrl: { type: String, required: true },
+        // Legacy records point to a private file on disk. New uploads live with their metadata.
+        fileUrl: String,
+        fileData: { type: Buffer, select: false, required() { return !this.fileUrl; } },
+        mimeType: {
+            type: String,
+            enum: ["image/jpeg", "image/png", "application/pdf"],
+            required() { return !this.fileUrl; },
+        },
         issueDate: { type: Date },
         expiryDate: { type: Date, default: null },
         status: {

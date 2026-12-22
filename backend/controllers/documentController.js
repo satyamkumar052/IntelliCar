@@ -30,10 +30,8 @@ async function scan(file) {
 
 export async function uploadDocument(req, res, next) {
   if (!req.file) return res.status(400).json({ message: 'Choose a document to upload.' });
-  const fileUrl = '/uploads/' + req.file.filename;
   const user = req.user._id;
   const car = req.params.carId;
-  let saved = false;
   try {
     if (!await Car.exists({ _id: car, user })) return res.status(404).json({ message: 'Car not found.' });
     if (req.file.size > 5000000 || !await matchesFormat(req.file)) {
@@ -45,13 +43,12 @@ export async function uploadDocument(req, res, next) {
     const docType = req.body.docType || ocr.docType || 'Other';
     const expiryDate = manual || parseDate(ocr.expiryDate);
     const document = await Document.create({
-      user, car, docType, fileUrl, expiryDate, issueDate: parseDate(ocr.issueDate),
+      user, car, docType, expiryDate, issueDate: parseDate(ocr.issueDate),
+      fileData: await fs.promises.readFile(req.file.path), mimeType: req.file.mimetype,
       status: statusFor(expiryDate), extractedText: ocr.rawText?.slice(0, 500),
     });
-    saved = true;
     if (!await Car.exists({ _id: car, user })) {
       await document.deleteOne();
-      saved = false;
       return res.status(404).json({ message: 'Car removed during upload.' });
     }
     if (document.status === 'expiring_soon') {
@@ -61,14 +58,14 @@ export async function uploadDocument(req, res, next) {
     }
     res.status(201).json({ success: true, data: publicRecord(document) });
   } catch (error) { next(error); }
-  finally { if (!saved) await removeFile(fileUrl); }
+  finally { await removeFile('/uploads/' + req.file.filename); }
 }
 
 export async function getDocuments(req, res, next) {
   try {
     const filter = { user: req.user._id };
     if (req.params.carId) filter.car = req.params.carId;
-    const fields = filter.car ? '-fileUrl -extractedText' : 'docType expiryDate car';
+    const fields = filter.car ? 'docType expiryDate issueDate car createdAt updatedAt' : 'docType expiryDate car';
     const docs = await Document.find(filter).select(fields).sort({ createdAt: -1 }).lean();
     for (const doc of docs) doc.status = statusFor(doc.expiryDate);
     res.json({ success: true, data: docs });
@@ -77,13 +74,18 @@ export async function getDocuments(req, res, next) {
 
 export async function getFile(req, res, next) {
   try {
-    const doc = await Document.findOne({ _id: req.params.id, user: req.user._id }).select('fileUrl');
-    const file = doc && localFile(doc.fileUrl);
-    if (!file) return res.status(404).json({ message: 'Document not found.' });
+    const doc = await Document.findOne({ _id: req.params.id, user: req.user._id })
+      .select('fileUrl mimeType +fileData');
+    if (!doc) return res.status(404).json({ message: 'Document not found.' });
     res.set('Cache-Control', 'private, no-store');
+    if (doc.fileData?.length && doc.mimeType) return res.type(doc.mimeType).send(doc.fileData);
+
+    const file = localFile(doc.fileUrl);
+    const missing = () => res.status(410).json({ message: 'File no longer available. Upload another copy.' });
+    if (!file) return missing();
     res.sendFile(file, error => {
       if (!error) return;
-      if (error.code === 'ENOENT' && !res.headersSent) return res.status(404).json({ message: 'File not found.' });
+      if (error.code === 'ENOENT' && !res.headersSent) return missing();
       next(error);
     });
   } catch (error) { next(error); }
