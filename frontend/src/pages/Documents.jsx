@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell, Calendar, FileText, Trash2, Upload } from 'lucide-react';
 import { toast } from 'react-toastify';
-import api from '../api';
+import api, { apiOrigin } from '../api';
 import Dialog from '../components/Dialog';
 
 const types = {
@@ -14,36 +14,79 @@ const day = 86400000;
 const dateString = value => new Date(value).toISOString().slice(0, 10);
 const dateLabel = value => value ? new Date(value).toLocaleDateString('en-IN', { timeZone: 'UTC' }) : 'Not set';
 const statuses = { valid: 'Valid', expired: 'Expired', expiring_soon: 'Expiring soon', unknown: 'No date' };
+const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf' };
+
+async function loadFile(id, fileUrl, signal) {
+  const options = { responseType: 'blob', signal };
+  try {
+    return await api.get('/documents/' + encodeURIComponent(id) + '/file', options);
+  } catch (error) {
+    // Older APIs return a local path in the owner's list and lack the preview route.
+    // Never follow an arbitrary URL or fall back on an authorization failure.
+    if (signal.aborted || error.response?.status !== 404 || !error.response.data?.type?.startsWith('text/html')
+      || typeof fileUrl !== 'string'
+      || !/^\/uploads\/[a-z0-9_-]+\.(?:jpe?g|png|pdf)$/i.test(fileUrl)) throw error;
+    return api.get(fileUrl, { ...options, baseURL: apiOrigin });
+  }
+}
 
 function Viewer({ doc, onClose }) {
   const [file, setFile] = useState(null);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     let url;
-    api.get('/documents/' + doc._id + '/file', { responseType: 'blob', signal: controller.signal })
+    loadFile(doc._id, doc.fileUrl, controller.signal)
       .then(({ data }) => {
         if (controller.signal.aborted) return;
+        const type = data.type.split(';')[0];
+        if (!data.size || !Object.hasOwn(extensions, type)) {
+          setError('The server did not return an image or PDF. Please try again.');
+          return;
+        }
         url = URL.createObjectURL(data);
-        setFile({ url, pdf: data.type === 'application/pdf' });
+        setFile({ url, extension: extensions[type] });
       })
-      .catch(() => { if (!controller.signal.aborted) setError(true); });
+      .catch(err => {
+        if (controller.signal.aborted) return;
+        const status = err.response?.status;
+        if (status === 410 || (status === 404 && err.config?.url?.startsWith('/uploads/'))) {
+          setError('The original file is no longer available. Upload a new copy to view it.');
+        } else if (status === 404) {
+          setError('Document not found. Refresh the vault and try again.');
+        } else if (status === 401 || status === 403) {
+          setError('You do not have access to this file. Check that you are signed in to the right account.');
+        } else {
+          setError('Could not load the document. Check your connection and try again.');
+        }
+      });
     return () => {
       controller.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [doc._id]);
+  }, [doc._id, doc.fileUrl, attempt]);
+
+  function retry() {
+    setError('');
+    setFile(null);
+    setAttempt(value => value + 1);
+  }
 
   return (
     <Dialog title="View document" onClose={onClose} wide>
       <h2>{types[doc.docType]}</h2>
-      {error ? <p role="alert">Could not open the file. Try again or upload another copy.</p> : !file ?
+      {error ? <>
+        <p role="alert">{error}</p>
+        <button type="button" className="btn-secondary mt-4 mr-3" onClick={retry}>Try again</button>
+      </> : !file ?
         <p role="status">Loading document…</p> : <>
-          {file.pdf ? <iframe title="PDF document" src={file.url} className="w-full h-[60dvh]" />
-            : <img src={file.url} alt={types[doc.docType]} className="mx-auto max-h-[60dvh] object-contain" />}
-          <a href={file.url} download={doc.docType} className="btn-secondary mt-4 inline-block">Download</a>
+          {file.extension === 'pdf' ? <iframe title="PDF document" src={file.url} className="w-full h-[60dvh]" />
+            : <img src={file.url} alt={types[doc.docType]} className="mx-auto max-h-[60dvh] object-contain"
+                onError={() => setError('This image could not be displayed. Try downloading it or upload a new copy.')} />}
         </>}
+      {file && <a href={file.url} download={doc.docType + '.' + file.extension} className="btn-secondary mt-4 inline-block">Download</a>}
     </Dialog>
   );
 }
