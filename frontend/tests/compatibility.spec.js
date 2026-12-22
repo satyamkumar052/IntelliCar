@@ -125,19 +125,64 @@ test('offroad matches use the catalog when the route or AI service is down', asy
   await page.route('**/api/recommend', route => status === 404 ? missing(route) : route.fulfill({ status }));
   await page.goto('/recommend');
   await page.getByRole('button', { name: /Offroad/ }).click();
+  await expect(page.getByText('No cars meet all your filters')).toBeVisible();
+  await page.getByRole('button', { name: '₹25L' }).click();
   const submit = page.getByRole('button', { name: 'Generate Matches' });
   await submit.click();
   await expect(page.getByText(/Matched on this device/)).toBeVisible();
   await expect(page.locator('.result-name')).toHaveText([
-    'Maruti Jimny', 'Hyundai i20', 'Hyundai Venue', 'Tata Nexon', 'Mahindra XUV300',
+    'Mahindra Thar Roxx', 'Jeep Compass', 'Mahindra Scorpio N 4WD',
   ]);
-  await expect(page.locator('.result-card').first()).toContainText('3 of 4');
+  await expect(page.locator('.result-card').first()).toContainText('Offroad');
   status = 503;
   await page.getByRole('button', { name: /Family/ }).click();
   await submit.click();
-  await expect(page.locator('.result-card').first()).toContainText('4 of 4');
+  await expect(page.locator('.result-card').first()).toContainText('Family');
   status = 403;
   await submit.click();
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(page.locator('.result-card')).toHaveCount(0);
+});
+
+test('AI match filters, sorts and compares variants across searches', async ({ page }, info) => {
+  await page.route('**/api/recommend', route => route.fulfill({ status: 503 }));
+  await page.goto('/recommend');
+  await expect(page.getByText(/Explore 130 variants/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath('match.png'), animations: 'disabled' });
+  await page.getByLabel('Maximum budget').fill('9');
+  await page.getByRole('combobox', { name: 'Fuel' }).selectOption('CNG');
+  await page.getByRole('combobox', { name: 'Body style' }).selectOption('MPV');
+  await page.getByRole('combobox', { name: 'Gearbox' }).selectOption('Manual');
+  await page.getByRole('combobox', { name: 'Brand' }).selectOption('Maruti');
+  await page.getByLabel('More seats').click();
+  await page.getByLabel('More seats').click();
+  await page.getByRole('button', { name: 'Set budget to ₹10 L' }).click();
+  await page.getByRole('button', { name: 'Generate Matches' }).click();
+  await expect(page.locator('.result-name')).toHaveText(['Maruti Ertiga']);
+  await page.getByRole('button', { name: 'Compare Maruti Ertiga' }).click();
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  await page.getByRole('button', { name: 'Generate Matches' }).click();
+  await expect(page.locator('.result-card')).toHaveCount(5);
+  await page.getByLabel('Sort cars').selectOption('Lowest price');
+  await page.getByRole('button', { name: 'Show more cars' }).click();
+  await expect(page.locator('.result-card')).toHaveCount(10);
+  const cards = page.locator('.result-card');
+  const prices = await cards.locator('.match-price').allTextContents();
+  const values = prices.map(price => parseFloat(price.slice(1)));
+  expect(values).toEqual([...values].sort((a, b) => a - b));
+  await cards.nth(0).getByRole('button').click();
+  await cards.nth(1).getByRole('button').click();
+  await expect(cards.nth(2).getByRole('button')).toBeDisabled();
+  await page.getByRole('button', { name: 'Compare (3)' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('columnheader')).toHaveCount(3);
+  await page.screenshot({ path: info.outputPath('compare.png'), animations: 'disabled' });
+  await dialog.getByRole('slider', { name: /Annual interest/ }).press('Home');
+  await expect(dialog.locator('.compare-payments strong').first()).toHaveText('₹13,333');
+  await dialog.getByRole('slider', { name: /Down payment/ }).press('End');
+  await expect(dialog.locator('.compare-payments strong')).toHaveText(['₹0', '₹0', '₹0']);
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Remove Maruti Ertiga').click();
+  await expect(page.getByText('2 of 3 selected')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });
