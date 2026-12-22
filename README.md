@@ -14,15 +14,19 @@ IntelliCar helps drivers in India keep track of their vehicles, renewal dates an
 | Document vault | Upload a JPEG, PNG or PDF up to 5 MB, view it privately and correct dates after scanning. |
 | Reminders | Schedule your own alerts or let IntelliCar flag documents due within 30 days. |
 | Expenses | Record payments in INR and see totals for completed payments. The tracker records expenses without transferring money. |
-| Car matching | Compare up to five cars by budget, fuel, seating and intended use. |
+| Car matching | Filter 130 sample variants, compare up to three side by side and estimate monthly payments. |
 | Local services | Search for transport offices, emissions testing centres, service centres and car washes by area or PIN code. |
 | Chat and community | Ask IntelliBot a question in a private thread or start a discussion with other signed-in drivers. |
 
 ### How car matching works
 
-Each matching preference contributes 25 points. A score of 75 means three of your four preferences matched. IntelliCar breaks ties by nearest-neighbour distance and then price.
+Choose a maximum price in lakhs and a minimum seat count. Optionally narrow by driving need, fuel, body style, gearbox and brand. Quick picks update in the browser. **Generate Matches** requests the full ranked list from the Python service. If the service is unavailable, the browser applies the same rules to its bundled catalogue and labels the result.
 
-The [catalogue](ai-service/data/cars_dataset.csv) contains 50 sample vehicles. Prices and ratings are illustrative. The index excludes the [synthetic dataset](ai-service/data/synthetic_cars.csv). If the matching service is unavailable, the browser applies the same scoring rules to a bundled copy and labels the result. After changing the catalogue, run `train_model.py` in a full checkout, include the regenerated [browser catalogue](frontend/src/carCatalog.json) in your commit and restart the AI service.
+Only cars meeting all selected filters appear. A driving need can match either use recorded for a vehicle. Primary uses rank first, followed by nearest-neighbour distance for seat count and budget band (up to ₹8 lakh, over ₹8 lakh through ₹15 lakh, above ₹15 lakh). Lower price breaks ties. The earlier range-based API remains available for older clients.
+
+The [catalogue](ai-service/data/cars_dataset.csv) covers 16 brands. Each row represents one sample configuration. Model references include [Maruti Suzuki](https://www.marutisuzuki.com/arena), [Hyundai](https://www.hyundai.com/in/en/find-a-car), [Mahindra](https://auto.mahindra.com/), [Toyota](https://www.toyotabharat.com/index.html) and [MG](https://www.mgmotor.co.in/). Prices, use categories and configurations are illustrative. Some models are from previous years. Confirm current availability and specifications with the dealer. The comparison tool estimates fixed monthly payments from a sample price, down payment, annual interest rate and term. It excludes taxes, fees and insurance.
+
+After changing the catalogue, run `train_model.py` in a full checkout, include the regenerated [browser catalogue](frontend/src/carCatalog.json) in your commit and restart the AI service. The index excludes the [synthetic dataset](ai-service/data/synthetic_cars.csv). Original sample ratings are retained only for older clients.
 
 ## Quick start
 

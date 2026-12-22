@@ -16,7 +16,7 @@ const steps = [
 const questions = [
   ['Can I manage more than one car?', 'Yes. Add each vehicle in My cars and select it in Documents or Payments to keep its records together.'],
   ['Which files can I upload?', 'Use a JPEG, PNG, or PDF up to 5 MB. For scanned images, check the extracted date against your original. Enter the expiry yourself for PDFs.'],
-  ['How do I find a car that fits my budget?', 'Open AI match and choose your budget range, driving needs, fuel type, and number of seats. You can compare the suggested models and change your preferences at any time.'],
+  ['How do I find a car that fits my budget?', 'Open AI match, set your maximum budget and minimum seats, then filter by driving needs, fuel, body style, gearbox or brand. Compare up to three variants and adjust the monthly payment estimate. Prices are illustrative.'],
   ['Can I pay bills through IntelliCar?', 'Payments keeps a record of expenses, including service bills, insurance, and road tax. Complete the payment with your provider and log the transaction here.'],
 ];
 
