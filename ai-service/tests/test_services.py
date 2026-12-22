@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from PIL import Image
 from pydantic import ValidationError
 
-from routers.recommend import RecommendRequest, get_recommendations
+from routers.recommend import MatchRequest, RecommendRequest, get_recommendations
 from services.ocr_service import parse_text, ocr_service
 from services.nlp_chatbot import chatbot_service
 from services.recommendation_engine import engine
@@ -20,7 +20,40 @@ class ServiceTests(unittest.TestCase):
         if not web.exists():
             self.skipTest("Standalone AI service")
         catalog = json.loads((web / "carCatalog.json").read_text(encoding="utf-8"))
-        self.assertEqual(catalog, engine.metadata.to_dict("records"))
+        self.assertEqual(catalog, engine.metadata.drop(columns=["legacy_rating"]).to_dict("records"))
+        self.assertGreaterEqual(len(catalog), 130)
+        self.assertEqual(len({(row["brand"], row["model"]) for row in catalog}), len(catalog))
+
+    def test_budget_and_capacity_are_hard_limits(self):
+        def query(**kw):
+            return get_recommendations(MatchRequest(**kw))["recommendations"]
+        criteria = dict(purpose="Family", seatingCapacity=7, fuel_type="CNG",
+                        body_style="MPV", transmission="Manual", brand="Maruti")
+        self.assertEqual(query(max_price=999999, **criteria), [])
+        cars = query(max_price=1000000, **criteria)
+        self.assertEqual([c["model"] for c in cars], ["Ertiga"])
+        self.assertEqual(query(max_price=15000000, purpose="City", seatingCapacity=9, fuel_type="Electric"), [])
+        every = query(max_price=13000000, purpose="Any", seatingCapacity=2)
+        self.assertEqual(len(every), len(engine.metadata))
+        self.assertFalse(any("legacy_rating" in car for car in every))
+
+    def test_optional_filters_and_primary_then_secondary_use(self):
+        req = MatchRequest(purpose="Family", max_price=1500000, seatingCapacity=5)
+        matches = get_recommendations(req)["recommendations"]
+        self.assertGreater(len(matches), 5)
+        self.assertTrue(all(c["price"] <= 1500000 and c["seating"] >= 5 for c in matches))
+        self.assertTrue(all("Family" in (c["purpose"], c["also_for"]) for c in matches))
+        secondary = [c["also_for"] == "Family" for c in matches]
+        self.assertIn(True, secondary)
+        self.assertEqual(secondary, sorted(secondary))
+        self.assertEqual(matches, get_recommendations(req)["recommendations"])
+
+    def test_invalid_filters(self):
+        base = dict(purpose="Any", max_price=1000000, seatingCapacity=5)
+        for invalid in [{"max_price": 0}, {"max_price": True}, {"fuel_type": "Water"},
+                        {"seatingCapacity": 10}, {"body_style": "Boat"}, {"unexpected": True}]:
+            with self.assertRaises(ValidationError):
+                MatchRequest(**{**base, **invalid})
 
     def test_real_catalog_and_ordering(self):
         request = RecommendRequest(purpose="Family", budget_range="Medium", fuel_type="Petrol", seatingCapacity=5)
