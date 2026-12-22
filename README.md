@@ -1,10 +1,10 @@
 # IntelliCar
 
-**[Open the live app](https://intellicarr.onrender.com/)** · [Mobile preview](docs/home-mobile.png) · [Quick start](#quick-start) · [Configuration](#configuration) · [Tests](#tests) · [Deployment](#deployment)
+**[Open the live app](https://intellicar-web-rw2v.onrender.com/)** · [Mobile preview](docs/home-mobile.png) · [Quick start](#quick-start) · [Configuration](#configuration) · [Tests](#tests) · [Deployment](#deployment)
 
 IntelliCar helps drivers in India keep track of their vehicles, renewal dates and expenses. Add a car, upload its insurance policy and confirm the expiry date. The dashboard shows when renewal is due and lets you resolve the reminder once you’ve renewed.
 
-[![IntelliCar desktop homepage with a silver coupe and links to the product walkthrough and registration](docs/home-desktop.png)](https://intellicarr.onrender.com/)
+[![IntelliCar desktop homepage with a silver coupe and links to the product walkthrough and registration](docs/home-desktop.png)](https://intellicar-web-rw2v.onrender.com/)
 
 ## Features
 
@@ -129,14 +129,14 @@ The browser suite starts a temporary app on port 5183 and exercises desktop and 
 
 1. Back up MongoDB and any remaining legacy files. Review the release checklist below before publishing the deployment branch. Keep the original services available during the move.
 2. When ready, open the **destination** workspace in Render and choose **New → Blueprint**. Select the repository and branch containing `render.yaml`. Verify that the plan creates three new services and leaves existing services alone.
-3. Enter the existing `MONGODB_URI` directly in Render to keep users and records. Check that the database accepts connections from the new API service. Render generates a new `JWT_SECRET`, so users sign in again. Reconfigure optional settings such as Gemini and email separately if used.
+3. Enter the existing `MONGODB_URI` directly in Render to keep users and records. If the Blueprint was approved without it, add the variable on the API service's **Environment** page and choose **Save, rebuild, and deploy**. Check that the database accepts connections from the new API service. Render generates a new `JWT_SECRET`, so users sign in again. Reconfigure optional settings such as Gemini and email separately if used.
 4. Check both `/api/health` endpoints, reload `/documents` directly, and test login, a saved vehicle, an image upload and preview, and an AI request. Confirm the browser sends API requests to the new hostname. Update the public links before retiring the original services.
 
 [Free Render web services](https://render.com/docs/free) can sleep and cannot receive private-network traffic. The Blueprint therefore uses the public HTTPS address of the AI service. For a private production deployment, use a private service and its internal address. Free instances can also miss scheduled reminder runs while asleep.
 
 ### Manual setup
 
-Deploy the AI service and API before the frontend. For the existing Render setup, use `VITE_API_URL=https://intellicar.onrender.com/api` on the frontend and `CLIENT_ORIGIN=https://intellicarr.onrender.com` on the API.
+Deploy the AI service and API before the frontend. For the current Render deployment, use `VITE_API_URL=https://intellicar-api-rw2v.onrender.com/api` on the frontend and `CLIENT_ORIGIN=https://intellicar-web-rw2v.onrender.com` on the API. The Blueprint configures both automatically. Without `CLIENT_ORIGIN`, a hosted API allows no cross-origin browser clients.
 
 Confirm that `GET /api/health` returns HTTP 200. Without a token, `GET /api/documents`, `GET /api/documents/000000000000000000000000/file` and `POST /api/recommend` should return HTTP 401. A 404 on these routes means the frontend is reaching an incompatible API.
 
