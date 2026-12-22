@@ -94,7 +94,7 @@ To use your own database or enable email and Gemini, copy [`.env.example`](.env.
 | `AI_SERVICE_URL` | Base URL of the private Python service, normally `http://127.0.0.1:8000`. |
 | `UPLOAD_DIR` | Private, writable directory for temporary uploads and any legacy files. New documents are stored in MongoDB. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Connect an SMTP account for reminder emails. Use `FROM_NAME` and `FROM_EMAIL` to customise the sender. |
-| `GENAI_API_KEY` | Enable Gemini for chat. This sends recent conversation content to the provider. Leave unset to use local guidance. |
+| `GENAI_API_KEY` | Enable [Gemini Helium](https://aistudio.google.com/docs/models/gemini-helium) for IntelliBot. The Node API sends Google the current question and up to 11 previous question and answer pairs. Leave unset to use the Python service's built-in guidance. |
 | `GEOCODER_URL`, `GEOCODER_AGENT` | Configure the location search provider and contact identifier. The default provider is OpenStreetMap Nominatim. |
 
 The reminder job runs daily at **09:00 India Standard Time**. With SMTP configured, it attempts renewal emails 30, 15, 7 and 1 day before expiry. It checks manual reminders on the first daily run on or after their due date.
@@ -129,7 +129,7 @@ The browser suite starts a temporary app on port 5183 and exercises desktop and 
 
 1. Back up MongoDB and any remaining legacy files. Review the release checklist below before publishing the deployment branch. Keep the original services available during the move.
 2. When ready, open the **destination** workspace in Render and choose **New → Blueprint**. Select the repository and branch containing `render.yaml`. Verify that the plan creates three new services and leaves existing services alone.
-3. Enter the existing `MONGODB_URI` directly in Render to keep users and records. If the Blueprint was approved without it, add the variable on the API service's **Environment** page and choose **Save, rebuild, and deploy**. Check that the database accepts connections from the new API service. Render generates a new `JWT_SECRET`, so users sign in again. Reconfigure optional settings such as Gemini and email separately if used.
+3. Enter the existing `MONGODB_URI` directly in Render to keep users and records. If the Blueprint was approved without it, add the variable on the API service's **Environment** page and choose **Save, rebuild, and deploy**. Check that the database accepts connections from the new API service. Render generates a new `JWT_SECRET`, so users sign in again. For Gemini Helium, set `GENAI_API_KEY` only on the Node API service and choose **Save and deploy**. Configure email separately if used.
 4. Check both `/api/health` endpoints, reload `/documents` directly, and test login, a saved vehicle, an image upload and preview, and an AI request. Confirm the browser sends API requests to the new hostname. Update the public links before retiring the original services.
 
 [Free Render web services](https://render.com/docs/free) can sleep and cannot receive private-network traffic. The Blueprint therefore uses the public HTTPS address of the AI service. For a private production deployment, use a private service and its internal address. Free instances can also miss scheduled reminder runs while asleep.
