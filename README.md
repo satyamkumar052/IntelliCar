@@ -92,7 +92,7 @@ To use your own database or enable email and Gemini, copy [`.env.example`](.env.
 | `MONGODB_URI`, `JWT_SECRET` | Required. Supply the MongoDB connection string and a private, randomly generated signing secret. |
 | `HOST`, `PORT`, `CLIENT_ORIGIN` | Set the listen address, port and comma-separated list of permitted frontend origins. The API defaults to port 5000. |
 | `AI_SERVICE_URL` | Base URL of the private Python service, normally `http://127.0.0.1:8000`. |
-| `UPLOAD_DIR` | Private, persistent directory for vehicle documents. |
+| `UPLOAD_DIR` | Private, writable directory for temporary uploads and any legacy files. New documents are stored in MongoDB. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Connect an SMTP account for reminder emails. Use `FROM_NAME` and `FROM_EMAIL` to customise the sender. |
 | `GENAI_API_KEY` | Enable Gemini for chat. This sends recent conversation content to the provider. Leave unset to use local guidance. |
 | `GEOCODER_URL`, `GEOCODER_AGENT` | Configure the location search provider and contact identifier. The default provider is OpenStreetMap Nominatim. |
@@ -123,18 +123,34 @@ The browser suite starts a temporary app on port 5183 and exercises desktop and 
 
 ## Deployment
 
+### Moving to a new Render workspace
+
+[Render requires recreating services across workspaces](https://render.com/docs/faq#can-i-transfer-existing-services-from-one-workspace-to-another). The [Blueprint](render.yaml) defines a static site (`intellicar-web`) and two free web services (`intellicar-api` and `intellicar-ai`) in Oregon. It uses Render's assigned URLs to connect the services, including the browser API path and the API's allowed frontend origin.
+
+1. Back up MongoDB and any remaining legacy files. Review the release checklist below before publishing the deployment branch. Keep the original services available during the move.
+2. When ready, open the **destination** workspace in Render and choose **New → Blueprint**. Select the repository and branch containing `render.yaml`. Verify that the plan creates three new services and leaves existing services alone.
+3. Enter the existing `MONGODB_URI` directly in Render to keep users and records. Check that the database accepts connections from the new API service. Render generates a new `JWT_SECRET`, so users sign in again. Reconfigure optional settings such as Gemini and email separately if used.
+4. Check both `/api/health` endpoints, reload `/documents` directly, and test login, a saved vehicle, an image upload and preview, and an AI request. Confirm the browser sends API requests to the new hostname. Update the public links before retiring the original services.
+
+[Free Render web services](https://render.com/docs/free) can sleep and cannot receive private-network traffic. The Blueprint therefore uses the public HTTPS address of the AI service. For a private production deployment, use a private service and its internal address. Free instances can also miss scheduled reminder runs while asleep.
+
+### Manual setup
+
 Deploy the AI service and API before the frontend. For the existing Render setup, use `VITE_API_URL=https://intellicar.onrender.com/api` on the frontend and `CLIENT_ORIGIN=https://intellicarr.onrender.com` on the API.
 
-Confirm that `GET /api/health` returns HTTP 200 and the two authenticated routes `GET /api/documents` and `POST /api/recommend` return HTTP 401 without a token. A 404 on these routes means the frontend is reaching an incompatible API. The dashboard can read older per-car document lists during an upgrade.
+Confirm that `GET /api/health` returns HTTP 200. Without a token, `GET /api/documents`, `GET /api/documents/000000000000000000000000/file` and `POST /api/recommend` should return HTTP 401. A 404 on these routes means the frontend is reaching an incompatible API.
+
+The frontend contacts the API once on startup, using the session check for signed-in drivers. After two seconds of waiting, it shows a connection notice while the app remains usable. The default request timeout is 90 seconds to allow for [Render startup after inactivity](https://render.com/docs/free#spinning-down-on-idle).
 
 1. Run `npm run build --prefix frontend` and serve `frontend/dist` over HTTPS. Route client-side paths to `index.html`. Forward `/api` and `/socket.io` to Express, including WebSocket upgrades.
 2. If the API has its own origin, set `VITE_API_URL` in `frontend/.env` to the full API URL ending in `/api` **before building**. Add the web app’s origin to `CLIENT_ORIGIN`. Keep secrets out of frontend variables.
 3. Start the configured API with `npm start --prefix backend`. Keep it running for scheduled reminders. Restrict FastAPI to the private network and check both health endpoints.
-4. Back up MongoDB and the upload volume together. Serve documents only through the authenticated `GET /api/documents/:id/file` route. Multiple API instances need shared storage, shared rate limits and caching, and a Socket.IO adapter.
+4. Back up MongoDB and monitor storage usage. Each new document includes up to 5 MB of binary data. Serve files through the authenticated `GET /api/documents/:id/file` route. Multiple API instances need shared rate limits and caching, and a Socket.IO adapter.
 
 ### Before upgrading or publishing
 
 - Check previously tracked uploads and error logs for sensitive data, including in Git history. Review the [audit and release checklist](docs/audit.md).
 - Verify legacy expiry dates against original documents. Earlier versions could assign a one-year expiry after an unsuccessful scan.
 - Establish ownership before migrating older chat threads. Check email addresses that differ only by case and review existing registration numbers before normalising records.
-- Legacy files under `/uploads/` can use the protected route when the filename is supported. Migrate external file URLs separately.
+- Back up legacy files before redeploying. Keep these files in a persistent `UPLOAD_DIR` shared by all API instances, or upload new copies through the updated API. [Render free services discard local files](https://render.com/docs/free#local-files-lost-on-redeploy) when they stop or restart. A database record alone cannot recover a lost legacy file.
+- During an upgrade, the viewer can read a local `/uploads/` path returned by the older API if its preview route is missing. The updated API keeps those paths private. Migrate external file URLs separately.
