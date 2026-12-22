@@ -114,6 +114,19 @@
 .modal h2 { font-size: 28px; font-weight: 650; margin: 20px 0 8px; }
 .modal h2 + p { color: #c1c1c4; font-size: 15px; line-height: 1.7; }
 
+#root > .connection-status {
+  position: fixed;
+  z-index: 50;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  pointer-events: none;
+}
+body:has(dialog[open]) #root > .connection-status { display: none; }
+.modal .connection-status { margin-top: 16px; }
+
 @media (max-width: 1150px) {
 
   .signed-in .menu-toggle { display: flex; }

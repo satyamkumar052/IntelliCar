@@ -4,6 +4,8 @@ import { useDispatch } from 'react-redux';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import Navbar from './components/Navbar';
+import ConnectionStatus from './components/ConnectionStatus';
+import api, { apiOrigin } from './api';
 import ProtectedRoute from './components/ProtectedRoute';
 import Landing from './pages/Landing';
 import { fetchUser, logout } from './store/authSlice';
@@ -33,9 +35,16 @@ function App() {
     };
     window.addEventListener('session-expired', expired);
     window.addEventListener('storage', sync);
-    const request = localStorage.getItem('token') ? dispatch(fetchUser()) : null;
+    const controller = new AbortController();
+    if (localStorage.getItem('token')) {
+      dispatch(fetchUser(undefined, { signal: controller.signal }));
+    } else {
+      // Both API versions serve / on a separate host. Same-origin proxies only forward /api.
+      const wakeUrl = apiOrigin === window.location.origin ? '/health' : apiOrigin + '/';
+      api.get(wakeUrl, { signal: controller.signal }).catch(() => {});
+    }
     return () => {
-      request?.abort();
+      controller.abort();
       window.removeEventListener('session-expired', expired);
       window.removeEventListener('storage', sync);
     };
@@ -54,6 +63,7 @@ function App() {
       <ToastContainer limit={2} pauseOnFocusLoss={false} position="bottom-right" hideProgressBar theme="dark" autoClose={3500} />
       <a className="skip" href="#content">Skip to content</a>
       <Navbar key={location.key} />
+      <ConnectionStatus />
       <main id="content">
         <Suspense fallback={<p role="status" className="p-12 text-center">Loading…</p>}>
           <Routes>

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
+import ConnectionStatus from './ConnectionStatus';
 
 export default function Dialog({ title, onClose, children, wide }) {
   const dialog = useRef(null);
@@ -16,6 +17,7 @@ export default function Dialog({ title, onClose, children, wide }) {
       <div className="modal-body">
         <button className="modal-close" aria-label="Close" onClick={onClose}><X size={21} /></button>
         {children}
+        <ConnectionStatus />
       </div>
     </dialog>
   );

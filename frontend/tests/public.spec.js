@@ -1,5 +1,22 @@
 import { test, expect } from '@playwright/test';
 
+test('a slow first connection shows a non-blocking notice until the server responds', async ({ page }, info) => {
+  const pending = Promise.withResolvers();
+  await page.route('**/api/health', async route => {
+    await pending.promise;
+    await route.fulfill({ json: { ready: true } });
+  });
+  await page.goto('/');
+  const notice = page.getByText('Connecting to IntelliCar…');
+  await expect(notice).toHaveCount(0);
+  await expect(notice).toBeVisible();
+  await page.screenshot({ path: info.outputPath('connecting.png') });
+  await page.getByRole('button', { name: 'Next slide' }).click();
+  await expect(page.locator('h1')).toContainText('Every car.');
+  pending.resolve();
+  await expect(notice).toHaveCount(0);
+});
+
 test('landing page, slides, demo and navigation', async ({ page }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
