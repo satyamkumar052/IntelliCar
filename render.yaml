@@ -1,0 +1,60 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+services:
+  - type: web
+    name: intellicar-ai
+    runtime: docker
+    rootDir: ai-service
+    region: oregon
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "8000"
+
+  - type: web
+    name: intellicar-api
+    runtime: node
+    rootDir: backend
+    region: oregon
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AI_SERVICE_URL
+        fromService:
+          type: web
+          name: intellicar-ai
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: CLIENT_ORIGIN
+        fromService:
+          type: web
+          name: intellicar-web
+          envVarKey: RENDER_EXTERNAL_URL
+
+  - type: web
+    name: intellicar-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: 'test -n "$API_ORIGIN" && npm ci && VITE_API_URL="${API_ORIGIN%/}/api" npm run build'
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: API_ORIGIN
+        fromService:
+          type: web
+          name: intellicar-api
+          envVarKey: RENDER_EXTERNAL_URL
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
