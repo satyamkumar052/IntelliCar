@@ -1,4 +1,5 @@
 import { createElement, useEffect, useRef, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import {
   ArrowDownWideNarrow, ArrowRight, Building2, CarFront, Check, ChevronDown, Gauge, Gem,
   GitCompareArrows, Loader2, Minus, Mountain, Plus, RotateCcw, Route, SlidersHorizontal,
@@ -131,6 +132,7 @@ function NoMatches({ prefs, change }) {
 }
 
 export default function Recommendation() {
+  const { isGuest } = useOutletContext();
   const [prefs, setPrefs] = useState(defaults);
   const [response, setResponse] = useState(null);
   const [sort, setSort] = useState('Best match');
@@ -166,7 +168,7 @@ export default function Recommendation() {
     setLoading(true);
     setError('');
     try {
-      const matches = await findMatches(prefs, controller.signal);
+      const matches = isGuest ? { results: matchCatalog(prefs), local: true } : await findMatches(prefs, controller.signal);
       if (!controller.signal.aborted) setResponse(matches);
     } catch (err) {
       if (controller.signal.aborted) return;
