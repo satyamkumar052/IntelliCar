@@ -1,11 +1,24 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { Bot, Send, User } from 'lucide-react';
 import api from '../api';
 
+function guestAnswer(question) {
+  if (/\b(service|mechanic|rto|locator|wash|nearby)\b/i.test(question)) return 'Open Locator, choose a service and enter an area or PIN code. Select Search Google Maps to see nearby places.';
+  if (/\b(payments?|expenses?|challans?|spending)\b/i.test(question)) return 'Open Payments and choose Add Payment. Try a completed expense to see the spending charts update.';
+  if (/\b(budget|buy|recommend\w*|compare|match|new car)\b/i.test(question)) return 'Open AI match to choose your budget, seating and fuel. Select up to three cars to compare prices and monthly payments.';
+  if (/\b(insurance|policy|rc|registration|puc|documents?|reminders?|renew\w*|expiry)\b/i.test(question)) return 'Open Documents and select a car. Choose Edit date to change an expiry or Remind me to add a reminder to the dashboard.';
+  if (/\b(garage|add|vehicles?|cars?)\b/i.test(question)) return 'In My cars, choose Register Vehicle and enter sample details. You can then select that vehicle in Documents and Payments.';
+  return 'I can show you around the sample garage. Try asking “How do I set a reminder?” or “How can I compare cars?”';
+}
+
 const Chatbot = () => {
+  const { isGuest } = useOutletContext();
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState([
-    { sender: 'bot', text: "I'm your IntelliCar assistant. I can help you with document renewals, finding RTOs/service centers, or getting car recommendations. How can I help today?" }
+    { sender: 'bot', text: isGuest
+      ? 'Try the IntelliBot demo with built-in answers. Ask me how to set a reminder, track expenses or compare cars.'
+      : "I'm your IntelliCar assistant. I can help you with document renewals, finding RTOs/service centers, or getting car recommendations. How can I help today?" }
   ]);
   const [loading, setLoading] = useState(false);
   const [threadId, setThreadId] = useState(null);
@@ -28,6 +41,10 @@ const Chatbot = () => {
     const userMsg = input;
     setMessages(prev => [...prev, { sender: 'user', text: userMsg }]);
     setInput('');
+    if (isGuest) {
+      setMessages(prev => [...prev, { sender: 'bot', text: guestAnswer(userMsg) }]);
+      return;
+    }
     setLoading(true);
 
     try {
@@ -48,7 +65,7 @@ const Chatbot = () => {
   };
 
   return (
-    <div className="p-6 md:p-12 max-w-4xl mx-auto h-[calc(100vh-80px)] flex flex-col">
+    <div className="chat-page w-full p-6 md:p-12 max-w-4xl mx-auto min-h-[360px] flex-1 flex flex-col">
       <div className="flex items-center gap-3 mb-6 pb-4 border-b border-surface-container-high">
         <div className="w-12 h-12 rounded-lg bg-primary/20 flex items-center justify-center text-primary">
           <Bot size={24} />
