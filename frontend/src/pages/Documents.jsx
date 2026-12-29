@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { Bell, Calendar, FileText, Trash2, Upload } from 'lucide-react';
 import { toast } from 'react-toastify';
 import api, { apiOrigin } from '../api';
@@ -92,6 +92,7 @@ function Viewer({ doc, onClose }) {
 }
 
 export default function Documents() {
+  const garage = useOutletContext();
   const [cars, setCars] = useState(null);
   const [car, setCar] = useState('');
   const [records, setRecords] = useState(null);
@@ -103,26 +104,25 @@ export default function Documents() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const options = { signal: controller.signal };
+    const { signal } = controller;
     async function load() {
       try {
         if (!car) {
-          const { data } = await api.get('/cars', options);
-          setCars(data.data);
-          setCar(data.data[0]?._id || '');
+          const vehicles = await garage.getCars(signal);
+          if (signal.aborted) return;
+          setCars(vehicles);
+          setCar(vehicles[0]?._id || '');
           return;
         }
-        const [docs, alerts] = await Promise.all([api.get('/documents/' + car, options), api.get('/reminders', options)]);
-        if (options.signal.aborted) return;
-        const reminders = new Map(alerts.data.data.filter(r => r.kind === 'manual').map(r => [r.document, r]));
-        setRecords(docs.data.data.map(doc => ({ ...doc, reminder: reminders.get(doc._id) })));
+        const documents = await garage.getDocuments(car, signal);
+        if (!signal.aborted) setRecords(documents);
       } catch {
-        if (!options.signal.aborted) setError('Could not load the document vault.');
+        if (!signal.aborted) setError('Could not load the document vault.');
       }
     }
     load();
     return () => controller.abort();
-  }, [car, revision]);
+  }, [garage, car, revision]);
 
   function refresh() {
     setError('');
@@ -140,19 +140,19 @@ export default function Documents() {
     try {
       if (!modal) {
         const file = data.get('file');
-        if (!file?.size || file.size > 5000000) return toast.error('Choose a non-empty file up to 5 MB.');
-        const response = await api.post('/documents/' + car, data);
+        if (!garage.isGuest && (!file?.size || file.size > 5000000)) return toast.error('Choose a non-empty file up to 5 MB.');
+        const record = await garage.addDocument(car, data);
         form.reset();
-        toast.success(response.data.data.expiryDate ? 'Saved. Check the expiry date below.' : 'Saved without an expiry date. You can add one any time.');
+        toast.success(record.expiryDate ? 'Saved. Check the expiry date below.' : 'Saved without an expiry date. You can add one any time.');
       } else if (modal.type === 'delete') {
-        await api.delete('/documents/' + doc._id);
+        await garage.deleteDocument(doc._id);
         toast.success('Document deleted.');
       } else if (modal.type === 'expiry') {
-        await api.patch('/documents/' + doc._id, { expiryDate: data.get('date') });
+        await garage.setExpiry(doc._id, data.get('date'));
         toast.success('Expiry date updated.');
       } else {
-        await api.post('/reminders', { documentId: doc._id, carId: car, dueDate: data.get('date') });
-        toast.success('Reminder scheduled.');
+        await garage.setReminder(doc._id, car, data.get('date'));
+        toast.success(garage.isGuest ? 'Sample reminder added to the dashboard.' : 'Reminder scheduled.');
       }
       setModal(null);
       refresh();
@@ -177,7 +177,7 @@ export default function Documents() {
       <h1 className="text-3xl font-bold mb-8">Document vault</h1>
       {error ? <div role="alert">{error} <button className="btn-secondary" onClick={refresh}>Retry</button></div>
         : !cars ? <p role="status">Loading vehicles…</p>
-        : !cars.length ? <p><Link to="/my-cars" className="text-primary underline">Add a vehicle</Link> to upload your first document.</p>
+        : !cars.length ? <p><Link to="/my-cars" className="text-primary underline">Add a vehicle</Link> to save your first document.</p>
         : <div className="grid lg:grid-cols-3 gap-7 items-start">
           <div className="glass-card p-6">
             <form onSubmit={submit}>
@@ -195,12 +195,13 @@ export default function Documents() {
                 </label>
                 <label>Expiry date (optional)
                   <input name="expiryDate" type="date" className="input-glow w-full" />
-                  <span className="block text-xs text-secondary mt-2">Leave blank to scan an image for the date. Enter PDF dates manually.</span>
+                  {!garage.isGuest && <span className="block text-xs text-secondary mt-2">Leave blank to scan an image for the date. Enter PDF dates manually.</span>}
                 </label>
+                {garage.isGuest ? <p className="text-secondary">Try a sample record without a file. Log in to upload and scan your own documents.</p> :
                 <label>File · JPEG, PNG or PDF up to 5 MB
                   <input className="mt-3 w-full text-secondary file:mr-3 file:rounded-lg file:border-0 file:bg-surface-bright file:p-2" type="file" name="file" required accept="image/jpeg,image/png,application/pdf" />
-                </label>
-                <button className="btn-primary flex gap-2 items-center justify-center"><Upload size={17} />{busy && !modal ? 'Saving…' : 'Upload document'}</button>
+                </label>}
+                <button className="btn-primary flex gap-2 items-center justify-center"><Upload size={17} />{busy && !modal ? 'Saving…' : garage.isGuest ? 'Add sample document' : 'Upload document'}</button>
               </fieldset>
             </form>
           </div>
@@ -222,10 +223,17 @@ export default function Documents() {
                 </article>)}
           </div>
         </div>}
-      {modal?.type === 'view' ? <Viewer doc={modal.doc} onClose={close} /> : modal &&
+      {modal?.type === 'view' && !garage.isGuest ? <Viewer doc={modal.doc} onClose={close} /> : modal &&
         <Dialog title={types[modal.doc.docType]} onClose={close}>
           <h2>{types[modal.doc.docType]}</h2>
-          <form onSubmit={submit}>
+          {modal.type === 'view' ? (
+            <div className="sample">
+              <span>Sample record</span>
+              <div>Registration <strong>{cars.find(c => c._id === car)?.registrationNumber}</strong></div>
+              <div>Expiry <strong>{dateLabel(modal.doc.expiryDate)}</strong></div>
+              <div>Reminder <strong>{dateLabel(modal.doc.reminder?.dueDate)}</strong></div>
+            </div>
+          ) : <form onSubmit={submit}>
             {modal.type === 'delete' ? <p>Permanently delete this file and all of its reminders?</p> :
               <label>{modal.type === 'expiry' ? 'Expiry date' : 'Reminder date'}
                 <input type="date" className="input-glow w-full" name="date" min={modal.type === 'reminder' ? today : undefined} defaultValue={modal.date} required />
@@ -234,7 +242,7 @@ export default function Documents() {
               <button type="button" className="btn-secondary" onClick={close} disabled={busy}>Cancel</button>
               <button className="btn-primary" disabled={busy}>{modal.type === 'delete' ? 'Delete' : 'Save'}</button>
             </div>
-          </form>
+          </form>}
         </Dialog>}
     </section>
   );
