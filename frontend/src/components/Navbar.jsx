@@ -11,12 +11,13 @@ const navigation = [
 const tools = [
   ['/dashboard', 'Dashboard'], ['/my-cars', 'My cars'], ['/documents', 'Documents'],
   ['/recommend', 'AI match'], ['/location', 'Locator'], ['/chatbot', 'Chat'],
-  ['/payments', 'Payments'], ['/forum', 'Forum'], ['/profile', 'Profile'],
+  ['/payments', 'Payments'], ['/forum', 'Forum'],
 ];
+const accountTools = [...tools, ['/profile', 'Profile']];
 
-export default function Navbar() {
+export default function Navbar({ inGarage }) {
   const { user } = useSelector(state => state.auth);
-  const { pathname, hash } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const [open, setOpen] = useState(false);
   const button = useRef(null);
   const header = useRef(null);
@@ -64,10 +65,11 @@ export default function Navbar() {
   }
 
   const active = pathname === '/' ? '/' + section : pathname.startsWith('/forum/') ? '/forum' : pathname;
-  const items = user ? tools : navigation;
+  const items = user ? accountTools : inGarage ? tools : navigation;
+  const loginState = inGarage ? { from: pathname + search } : undefined;
 
   return (
-    <header ref={header} className={'site-head' + (user ? ' signed-in' : '')}
+    <header ref={header} className={'site-head' + (user || inGarage ? ' tool-nav' : '')}
       onClick={e => { if (e.target.closest('a')) setOpen(false); }}>
       <div className="wrap head-inner">
         <Brand />
@@ -80,7 +82,7 @@ export default function Navbar() {
             <Link key={to} to={to} aria-current={active === to ? 'page' : undefined}>{label}</Link>
           ))}
           {user ? <button className="menu-extra" onClick={signOut}>Log out</button> :
-            <Link className="menu-extra" to="/login">Log in</Link>}
+            !inGarage && <Link className="menu-extra" to="/login">Log in</Link>}
         </nav>
         <div className="head-actions">
           {user ? (
@@ -90,10 +92,12 @@ export default function Navbar() {
               </Link>
               <button className="desktop-action" onClick={signOut} aria-label="Log out" title="Log out"><LogOut size={19} /></button>
             </>
+          ) : inGarage ? (
+            <Link to="/login" state={loginState} className="action accent small">Log in</Link>
           ) : (
             <>
               <Link to="/login" className="desktop-action">Log in</Link>
-              <Link to="/register" className="action accent small">Get started <ArrowUpRight size={17} /></Link>
+              <Link to="/register" className="action accent small">Sign up <ArrowUpRight size={17} /></Link>
             </>
           )}
         </div>

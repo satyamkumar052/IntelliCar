@@ -13,13 +13,18 @@ test('account, garage, document, payment and session lifecycle', async ({ page }
     if (mobile) await page.getByRole('button', { name: 'Open menu' }).click();
     await page.getByRole('navigation').getByRole('link', { name, exact: true }).click();
   }
-  await page.goto('/register');
+  await page.goto('/dashboard');
+  await expect(page.getByText('Honda City · DEMO-001')).toBeVisible();
+  await page.getByRole('link', { name: 'Create account' }).click();
+  await expect(page).toHaveURL(/\/register$/);
   await page.getByLabel('Full name').fill('Test Driver');
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('0 of 5 steps complete')).toBeVisible();
+  await expect(page.getByText('No pending reminders')).toBeVisible();
   await page.screenshot({ path: info.outputPath('dashboard.png') });
   await navigate('My cars');
   await page.getByRole('button', { name: 'Register Vehicle' }).click();
@@ -113,10 +118,18 @@ test('account, garage, document, payment and session lifecycle', async ({ page }
   if (mobile) await page.getByRole('button', { name: 'Open menu' }).click();
   await page.getByRole('button', { name: 'Log out' }).click();
   await page.goto('/documents');
+  await expect(page.getByRole('complementary', { name: 'Guest mode' })).toBeVisible();
+  const vehicles = page.getByRole('combobox', { name: 'Vehicle', exact: true });
+  await expect(vehicles).toContainText('DEMO-001');
+  await expect(vehicles).not.toContainText('MH00TEST');
+  await page.getByRole('link', { name: 'Log in', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page.getByRole('button', { name: 'Edit date' })).toBeVisible();
+  await expect(vehicles).toContainText('MH00TEST');
+  await expect(vehicles).not.toContainText('DEMO-001');
+  await expect(page.getByRole('complementary', { name: 'Guest mode' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

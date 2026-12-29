@@ -90,8 +90,12 @@
 #site-menu a[aria-current]::after { content: ''; position: absolute; bottom: 15px; width: 100%; height: 2px; background: var(--orange); }
 #site-menu .menu-extra, .menu-toggle { display: none; }
 .desktop-action:hover { color: var(--orange); }
-.signed-in #site-menu { gap: 1.4vw; font-size: 13px; }
-.signed-in .head-actions { gap: 16px; }
+.tool-nav #site-menu { gap: 1.4vw; font-size: 13px; }
+.tool-nav .head-actions { gap: 16px; }
+.guest-notice { background: #211712; color: #e1cec4; font-size: 13px; border-bottom: 1px solid var(--line); }
+.guest-notice strong, .guest-notice a { color: #ff936a; font-weight: 650; }
+.guest-notice a:hover { text-decoration: underline; }
+main:has(> .chat-page) { display: flex; flex-direction: column; height: calc(100dvh - var(--header)); }
 
 .eyebrow {
   font-size: 11.5px;
@@ -129,8 +133,8 @@ body:has(dialog[open]) #root > .connection-status { display: none; }
 
 @media (max-width: 1150px) {
 
-  .signed-in .menu-toggle { display: flex; }
-  .signed-in #site-menu:not(.is-open), .signed-in .desktop-action { display: none; }
+  .tool-nav .menu-toggle { display: flex; }
+  .tool-nav #site-menu:not(.is-open), .tool-nav .desktop-action { display: none; }
 }
 @media (max-width: 900px) {
   :root { --header: 68px; }
@@ -140,7 +144,7 @@ body:has(dialog[open]) #root > .connection-status { display: none; }
 }
 @media (max-width: 1150px) {
   .menu-toggle { margin-left: 12px; padding: 9px; margin-right: -9px; order: 3; }
-  .head-inner:has(.menu-toggle + .is-open) .head-actions, .signed-in .head-actions { margin-left: auto; }
+  .head-inner:has(.menu-toggle + .is-open) .head-actions, .tool-nav .head-actions { margin-left: auto; }
   #site-menu.is-open {
     position: absolute;
     top: 100%;
@@ -175,6 +179,7 @@ body:has(dialog[open]) #root > .connection-status { display: none; }
 @media (max-width: 370px) {
   .head-actions .action svg { display: none; }
   .action { padding: 0 12px; font-size: 13px; }
+  .action.small { padding-inline: 12px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }

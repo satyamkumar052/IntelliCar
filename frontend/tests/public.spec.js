@@ -1,18 +1,17 @@
 import { test, expect } from '@playwright/test';
 
-test('a slow first connection shows a non-blocking notice until the server responds', async ({ page }, info) => {
+test('a slow account connection shows a non-blocking notice until the server responds', async ({ page }, info) => {
   const pending = Promise.withResolvers();
   await page.route('**/api/health', async route => {
     await pending.promise;
     await route.fulfill({ json: { ready: true } });
   });
-  await page.goto('/');
+  await page.goto('/login');
   const notice = page.getByText('Connecting to IntelliCar…');
   await expect(notice).toHaveCount(0);
   await expect(notice).toBeVisible();
   await page.screenshot({ path: info.outputPath('connecting.png') });
-  await page.getByRole('button', { name: 'Next slide' }).click();
-  await expect(page.locator('h1')).toContainText('Every car.');
+  await page.getByLabel('Email address').fill('driver@example.test');
   pending.resolve();
   await expect(notice).toHaveCount(0);
 });
@@ -43,11 +42,14 @@ test('landing page, slides, demo and navigation', async ({ page }, testInfo) => 
   await page.getByRole('button', { name: 'View all features' }).click();
   await page.getByRole('button', { name: /Payment Tracker/ }).click();
   await dialog.getByRole('link').click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/payments$/);
+  await expect(page.locator('.pay-row')).toHaveCount(2);
   await page.getByRole('link', { name: 'Create account' }).click();
   await expect(page.getByLabel('Full name')).toBeVisible();
   await expect(page.getByLabel('Email address')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('account.png') });
+  await page.getByRole('link', { name: 'Explore as guest' }).click();
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
