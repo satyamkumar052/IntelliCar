@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { ArrowUpRight, Bell, CarFront, Check, ChevronRight, CircleCheck, Files, Plus, Upload } from 'lucide-react';
 import { toast } from 'react-toastify';
-import api from '../api';
-import { loadDashboard } from '../dashboardData';
 
 const dayLabel = date => !date || !Number.isFinite(Date.parse(date)) ? 'Date not set' : new Date(date).toLocaleDateString('en-IN', {
   day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
@@ -52,7 +50,7 @@ function Setup({ cars, docs }) {
     ['Save registration papers', docs.some(d => d.docType === 'RC'), '/documents'],
     ['Add an insurance policy', docs.some(d => d.docType === 'Insurance'), '/documents'],
     ['Save a PUC certificate', docs.some(d => d.docType === 'PUC'), '/documents'],
-    ['Upload a driving license', docs.some(d => d.docType === 'License'), '/documents'],
+    ['Add a driving license', docs.some(d => d.docType === 'License'), '/documents'],
   ];
   const done = steps.filter(([, complete]) => complete).length;
   return (
@@ -72,22 +70,23 @@ function Setup({ cars, docs }) {
 }
 
 export default function Dashboard() {
+  const garage = useOutletContext();
   const [data, setData] = useState(null);
   const [retry, setRetry] = useState(0);
   const [saving, setSaving] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    loadDashboard(controller.signal).then(result => {
+    garage.loadDashboard(controller.signal).then(result => {
       if (!controller.signal.aborted) setData(result);
     });
     return () => controller.abort();
-  }, [retry]);
+  }, [garage, retry]);
 
   async function resolve(id) {
     setSaving(id);
     try {
-      await api.delete('/reminders/' + id);
+      await garage.resolveReminder(id);
       setData(prev => ({ ...prev, reminders: prev.reminders.filter(r => r._id !== id) }));
       toast.success('Reminder resolved.');
     } catch {
@@ -112,7 +111,7 @@ export default function Dashboard() {
         <h1 className="text-4xl font-bold">Dashboard</h1>
         <div className="flex flex-wrap gap-3">
           <Link to="/my-cars" state={{ add: true }} className="action small secondary-action"><Plus size={17} />Add vehicle</Link>
-          <Link to="/documents" className="action small accent"><Upload size={16} />Upload</Link>
+          <Link to="/documents" className="action small accent"><Upload size={16} />{garage.isGuest ? 'Add document' : 'Upload'}</Link>
         </div>
       </div>
       {missing.length > 0 && (

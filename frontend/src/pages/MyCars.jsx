@@ -1,14 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Dialog from '../components/Dialog';
-import api from '../api';
 import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 
-import { useLocation } from 'react-router-dom';
+import { useLocation, useOutletContext } from 'react-router-dom';
 
 const empty = { brand: '', model: '', year: '', registrationNumber: '' };
 
 const MyCars = () => {
+  const garage = useOutletContext();
   const { state } = useLocation();
   const [editing, setEditing] = useState(null);
   const [cars, setCars] = useState([]);
@@ -20,14 +20,9 @@ const MyCars = () => {
   const [formData, setFormData] = useState(empty);
   const [vehicleToDelete, setVehicleToDelete] = useState(null);
 
-  useEffect(() => {
-    fetchCars();
-  }, []);
-
-  const fetchCars = async () => {
+  const fetchCars = useCallback(async () => {
     try {
-      const res = await api.get('/cars');
-      setCars(res.data.data);
+      setCars(await garage.getCars());
       setFailed(false);
     } catch (err) {
       setFailed(true);
@@ -35,7 +30,9 @@ const MyCars = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [garage]);
+
+  useEffect(() => { fetchCars(); }, [fetchCars]);
 
   function editCar(car) {
     const { brand, model, year, registrationNumber } = car;
@@ -50,8 +47,7 @@ const MyCars = () => {
     if (busy) return;
     setBusy(true);
     try {
-      if (editing) await api.put('/cars/' + editing, formData);
-      else await api.post('/cars', formData);
+      await garage.saveCar(editing, formData);
       setEditing(null);
       setShowForm(false);
       setFormData(empty);
@@ -66,7 +62,7 @@ const MyCars = () => {
     if (!vehicleToDelete || busy) return;
     setBusy(true);
     try {
-      await api.delete(`/cars/${vehicleToDelete._id}`);
+      await garage.deleteCar(vehicleToDelete._id);
       setVehicleToDelete(null);
       await fetchCars();
       toast.success('Vehicle removed.');
