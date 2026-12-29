@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import api from '../api';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import {
   IndianRupee, Plus, Trash2, Filter, TrendingUp,
   CreditCard, ShieldCheck, Receipt, AlertTriangle,
@@ -32,6 +32,7 @@ const formatCurrency = (n) => new Intl.NumberFormat('en-IN', { style: 'currency'
 
 /* ───────────── Main Component ───────────── */
 const PaymentTracker = () => {
+  const garage = useOutletContext();
   const [payments, setPayments] = useState([]);
   const [stats, setStats] = useState(null);
   const [cars, setCars] = useState([]);
@@ -45,31 +46,27 @@ const PaymentTracker = () => {
   const [formLoading, setFormLoading] = useState(false);
   const [deleteId, setDeleteId] = useState(null);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
-      const [paymentsRes, statsRes, carsRes] = await Promise.all([
-        api.get('/payments'),
-        api.get('/payments/stats'),
-        api.get('/cars')
-      ]);
-      setPayments(paymentsRes.data.data);
-      setStats(statsRes.data.data);
-      setCars(carsRes.data.data);
+      const data = await garage.getPayments();
+      setPayments(data.payments);
+      setStats(data.stats);
+      setCars(data.cars);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Unable to load payment details.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [garage]);
 
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => { fetchData(); }, [fetchData]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.amount || !formData.paymentType) return;
     setFormLoading(true);
     try {
-      await api.post('/payments', formData);
+      await garage.addPayment(formData);
       setFormData({ carId: '', amount: '', paymentType: 'Service', status: 'completed', note: '', date: null });
       setShowForm(false);
       await fetchData();
@@ -84,7 +81,7 @@ const PaymentTracker = () => {
 
   const handleDelete = async (id) => {
     try {
-      await api.delete(`/payments/${id}`);
+      await garage.deletePayment(id);
       setDeleteId(null);
       await fetchData();
     } catch (err) {
@@ -109,17 +106,10 @@ const PaymentTracker = () => {
   }, [payments, filterType, searchTerm]);
 
   /* ── Chart data ── */
-  const pieData = useMemo(() => {
+  const chartData = useMemo(() => {
     if (!stats) return [];
     return TYPES.filter(t => stats.byType[t] > 0).map(t => ({
       name: t, value: stats.byType[t], color: TYPE_META[t].color
-    }));
-  }, [stats]);
-
-  const barData = useMemo(() => {
-    if (!stats) return [];
-    return TYPES.map(t => ({
-      name: t, amount: stats.byType[t], fill: TYPE_META[t].color
     }));
   }, [stats]);
 
@@ -316,7 +306,7 @@ const PaymentTracker = () => {
                       style={{ color: card.accent }}>
                       {card.label}
                     </p>
-                    <p className="text-xl md:text-2xl break-all font-['Inter_Tight'] font-bold text-white">{card.value}</p>
+                    <p className="text-base min-[360px]:text-xl md:text-2xl break-all font-['Inter_Tight'] font-bold text-white">{card.value}</p>
                   </div>
                   <div className="max-sm:!hidden" style={{
                     width: 40, height: 40, borderRadius: 10,
@@ -348,7 +338,7 @@ const PaymentTracker = () => {
               </h3>
               <div style={{ height: 200 }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={barData} barSize={32} margin={{ top: 0, right: 0, bottom: 0, left: -20 }}>
+                  <BarChart data={chartData} barSize={32} margin={{ top: 0, right: 0, bottom: 0, left: -20 }}>
                     <XAxis
                       dataKey="name" axisLine={false} tickLine={false}
                       tick={{ fill: '#979eac', fontSize: 11, fontFamily: 'Inter Tight' }}
@@ -367,9 +357,9 @@ const PaymentTracker = () => {
                       formatter={(value) => [formatCurrency(value), 'Amount']}
                       cursor={{ fill: 'rgba(255,255,255,0.02)' }}
                     />
-                    <Bar dataKey="amount" radius={[6, 6, 0, 0]}>
-                      {barData.map((entry, index) => (
-                        <Cell key={index} fill={entry.fill} fillOpacity={0.8} />
+                    <Bar dataKey="value" radius={[6, 6, 0, 0]}>
+                      {chartData.map(entry => (
+                        <Cell key={entry.name} fill={entry.color} fillOpacity={0.8} />
                       ))}
                     </Bar>
                   </BarChart>
@@ -387,18 +377,18 @@ const PaymentTracker = () => {
                 <CreditCard size={14} className="text-purple-400" />
                 Distribution
               </h3>
-              <div className="flex items-center gap-4" style={{ height: 200 }}>
-                <div style={{ width: '55%', height: '100%' }}>
+              <div className="flex flex-col min-[460px]:flex-row items-center gap-4">
+                <div className="w-full min-[460px]:w-1/2 h-[200px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
-                        data={pieData} cx="50%" cy="50%"
-                        innerRadius={50} outerRadius={80}
+                        data={chartData} cx="50%" cy="50%"
+                        innerRadius="50%" outerRadius="80%"
                         paddingAngle={3} dataKey="value"
                         stroke="none"
                       >
-                        {pieData.map((entry, index) => (
-                          <Cell key={index} fill={entry.color} fillOpacity={0.85} />
+                        {chartData.map(entry => (
+                          <Cell key={entry.name} fill={entry.color} fillOpacity={0.85} />
                         ))}
                       </Pie>
                       <Tooltip
@@ -411,8 +401,8 @@ const PaymentTracker = () => {
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
-                <div className="flex flex-col gap-2.5 flex-1">
-                  {pieData.map(d => (
+                <div className="flex flex-col gap-2.5 w-full min-[460px]:w-auto min-[460px]:flex-1">
+                  {chartData.map(d => (
                     <div key={d.name} className="flex items-center gap-2">
                       <div style={{ width: 8, height: 8, borderRadius: 2, background: d.color }} />
                       <span className="text-xs text-slate-400 font-['Inter'] flex-1">{d.name}</span>
@@ -693,7 +683,7 @@ const PaymentTracker = () => {
                       Amount (₹)
                     </label>
                     <input
-                      type="number" min="0.01" step="0.01" aria-label="Amount"
+                      type="number" min="0.01" max="9999999999.99" step="0.01" aria-label="Amount"
                       className="pay-input"
                       placeholder="0"
                       value={formData.amount}
