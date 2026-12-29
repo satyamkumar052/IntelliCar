@@ -74,6 +74,7 @@ export default function Account({ register = false }) {
               {saving ? 'Please wait…' : register ? 'Create account' : 'Log in'} <ArrowRight size={18} />
             </button>
           </fieldset>
+          <Link to="/dashboard" className="action secondary-action w-full mb-4">Explore as guest <ArrowRight size={18} /></Link>
           <p className="text-center">{register ? 'Already have an account?' : 'New to IntelliCar?'}{' '}
             <Link to={register ? '/login' : '/register'} state={{ from: destination }}>
               {register ? 'Log in' : 'Create account'}

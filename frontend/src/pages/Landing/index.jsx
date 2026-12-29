@@ -14,6 +14,7 @@ const steps = [
 ];
 
 const questions = [
+  ['Can I try IntelliCar without signing up?', 'Yes. Choose Explore as guest to try a garage with sample cars, reminders and expenses. Changes reset when you leave or reload. Create an account to keep your own records.'],
   ['Can I manage more than one car?', 'Yes. Add each vehicle in My cars and select it in Documents or Payments to keep its records together.'],
   ['Which files can I upload?', 'Use a JPEG, PNG, or PDF up to 5 MB. For scanned images, check the extracted date against your original. Enter the expiry yourself for PDFs.'],
   ['How do I find a car that fits my budget?', 'Open AI match, set your maximum budget and minimum seats, then filter by driving needs, fuel, body style, gearbox or brand. Compare up to three variants and adjust the monthly payment estimate. Prices are illustrative.'],

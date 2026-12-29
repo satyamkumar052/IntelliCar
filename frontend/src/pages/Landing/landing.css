@@ -123,5 +123,6 @@
 }
 @media (max-width: 370px) {
   .hero-actions .action { padding-inline: 10px; }
+  .hero-actions .accent svg { display: none; }
   .feature-grid { grid-template-columns: 1fr; }
 }

@@ -38,8 +38,8 @@ export default function Hero({ signedIn, showDemo }) {
             <p className="lede">{slide.description}</p>
           </div>
           <div className="hero-actions">
-            <Link to={signedIn ? '/dashboard' : '/register'} className="action accent">
-              {signedIn ? 'Dashboard' : 'Get started'} <ArrowRight size={19} />
+            <Link to="/dashboard" className="action accent">
+              {signedIn ? 'Dashboard' : 'Explore as guest'} <ArrowRight size={19} />
             </Link>
             <button className="action secondary-action" onClick={() => showDemo([0, 1, 3][index])}>
               <CirclePlay size={20} /> View demo
