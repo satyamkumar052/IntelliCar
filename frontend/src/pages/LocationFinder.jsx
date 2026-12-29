@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { MapPin, Search } from 'lucide-react';
 import api from '../api';
 
 export default function LocationFinder() {
+  const { isGuest } = useOutletContext();
   const [search, setSearch] = useState(null);
   const [busy, setBusy] = useState(false);
   async function submit(event) {
@@ -10,6 +12,10 @@ export default function LocationFinder() {
     const { type, pincode } = Object.fromEntries(new FormData(event.currentTarget));
     const params = { type, pincode: pincode.trim() };
     if (busy || !params.pincode) return;
+    if (isGuest) {
+      setSearch({ ...params, results: [] });
+      return;
+    }
     setBusy(true);
     setSearch(null);
     try {
@@ -38,7 +44,10 @@ export default function LocationFinder() {
         </fieldset>
       </form>
       {search && <>
-        <p role="status" className="mb-6">{search.error || (search.results.length ? search.results.length + ' results' : 'No matches found')} · {search.type} near {search.pincode}</p>
+        <p role="status" className="mb-6 break-words">
+          {!isGuest && <>{search.error || (search.results.length ? search.results.length + ' results' : 'No matches found')} · </>}
+          {search.type} near {search.pincode}
+        </p>
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {search.results.map((place, i) => <article key={i} className="glass-card p-6">
             <h2 className="font-semibold text-lg mb-2">{place.name}</h2><p className="text-secondary text-sm">{place.address}</p>
@@ -47,7 +56,8 @@ export default function LocationFinder() {
         </div>
         <div className="flex flex-wrap gap-6 mt-6 justify-between">
           <a className="text-primary" href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(search.type + ' near ' + search.pincode + ', India')} target="_blank" rel="noreferrer">Search Google Maps</a>
-          <a className="text-secondary text-sm" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+          {isGuest ? <p className="text-secondary text-sm">Open your search in Maps or log in to see results here.</p> :
+            <a className="text-secondary text-sm" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>}
         </div>
       </>}
     </section>
