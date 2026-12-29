@@ -4,6 +4,8 @@ IntelliCar is a full-stack vehicle management platform for tracking vehicle reco
 
 [Live Website](https://intellicar-web-rw2v.onrender.com/) | [Mobile Preview](docs/home-mobile.png)
 
+Choose **Explore as guest** or open [the dashboard](https://intellicar-web-rw2v.onrender.com/dashboard) while signed out to try a sample garage. You can edit vehicles, add sample documents, set reminders, track expenses and compare cars without an account. Changes stay in memory until you leave the garage or reload. Guest chat uses built-in answers, the forum shows sample threads and the locator links to Google Maps.
+
 ![IntelliCar homepage](docs/home-desktop.png)
 
 ## Features
