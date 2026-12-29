@@ -1,19 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
+import { sampleDiscussions } from '../sampleForum';
 import api, { socketUrl } from '../api';
 import { Loader2, MessageSquarePlus, MessageCircle, User as UserIcon, Calendar, CheckCircle } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { io } from 'socket.io-client';
 
 const Forum = () => {
-  const [posts, setPosts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { isGuest } = useOutletContext();
+  const [posts, setPosts] = useState(isGuest ? sampleDiscussions : []);
+  const [loading, setLoading] = useState(!isGuest);
 
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState({ title: '', content: '', tags: '' });
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    if (isGuest) return;
     fetchPosts();
 
     const socket = io(socketUrl, { auth: { token: localStorage.getItem('token') } });
@@ -46,7 +49,7 @@ const Forum = () => {
     return () => {
       socket.disconnect();
     };
-  }, []);
+  }, [isGuest]);
 
   const fetchPosts = async () => {
     try {
@@ -84,11 +87,11 @@ const Forum = () => {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 border-b border-surface-container-high pb-4 gap-4">
         <div>
           <h1 className="text-3xl font-heading font-bold text-white">Community Forum</h1>
-          <p className="text-sm text-secondary mt-1">Ask questions and share advice with other IntelliCar owners.</p>
+          <p className="text-sm text-secondary mt-1">{isGuest ? 'Browse sample discussions. Log in to join the community.' : 'Ask questions and share advice with other IntelliCar owners.'}</p>
         </div>
-        <button onClick={() => setShowForm(!showForm)} className="btn-primary flex items-center gap-2 shrink-0">
+        {!isGuest && <button onClick={() => setShowForm(!showForm)} className="btn-primary flex items-center gap-2 shrink-0">
           {showForm ? 'Cancel Discussion' : <><MessageSquarePlus size={18} /> New Discussion</>}
-        </button>
+        </button>}
       </div>
 
       {showForm && (
@@ -167,7 +170,7 @@ const Forum = () => {
                 <div className="flex items-center gap-2 bg-surface-lowest px-4 py-3 rounded-xl border border-white/5 shrink-0 w-full sm:w-auto mt-2 sm:mt-0 justify-between sm:justify-start">
                    <div className="flex items-center gap-2">
                      <MessageCircle size={18} className="text-slate-400" />
-                     <span className="font-mono text-lg font-semibold text-white">{post.replyCount || 0}</span>
+                     <span className="font-mono text-lg font-semibold text-white">{post.replyCount ?? post.replies?.length ?? 0}</span>
                    </div>
                    <span className="text-xs text-slate-400 font-semibold uppercase tracking-wider sm:hidden">Replies</span>
                 </div>

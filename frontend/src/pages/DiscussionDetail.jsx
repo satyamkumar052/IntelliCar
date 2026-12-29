@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useOutletContext } from 'react-router-dom';
+import { sampleDiscussions } from '../sampleForum';
 import api, { socketUrl } from '../api';
 import { Loader2, ArrowLeft, User as UserIcon, Calendar, Reply, MessageCircle, CheckCircle, AlertTriangle, X } from 'lucide-react';
 import { toast } from 'react-toastify';
@@ -8,6 +9,7 @@ import { useSelector } from 'react-redux';
 
 const DiscussionDetail = () => {
   const { id } = useParams();
+  const { isGuest } = useOutletContext();
   const { user } = useSelector(state => state.auth);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -28,6 +30,7 @@ const DiscussionDetail = () => {
   }, [id]);
 
   useEffect(() => {
+    if (isGuest) return;
     fetchThread();
 
     const socket = io(socketUrl, { auth: { token: localStorage.getItem('token') } });
@@ -61,7 +64,7 @@ const DiscussionDetail = () => {
     return () => {
       socket.disconnect();
     };
-  }, [id, fetchThread]);
+  }, [id, fetchThread, isGuest]);
 
   const handleAddReply = async (e) => {
     e.preventDefault();
@@ -89,10 +92,11 @@ const DiscussionDetail = () => {
     }
   };
 
-  if (loading) return <div className="p-8 mt-20 text-center animate-pulse flex items-center justify-center gap-2"><Loader2 className="animate-spin" /> Loading Discussion...</div>;
-  if (!data || !data.post) return <div className="p-8 text-center text-red-400">Discussion not found.</div>;
+  if (!isGuest && loading) return <div className="p-8 mt-20 text-center animate-pulse flex items-center justify-center gap-2"><Loader2 className="animate-spin" /> Loading Discussion...</div>;
+  const post = isGuest ? sampleDiscussions.find(item => item._id === id) : data?.post;
+  if (!post) return <div className="p-8 text-center">Discussion not found. <Link className="text-primary" to="/forum">Back to forum</Link></div>;
 
-  const { post, replies } = data;
+  const replies = isGuest ? post.replies : data.replies;
 
   return (
     <div className="p-6 md:p-12 max-w-5xl mx-auto">
@@ -107,7 +111,7 @@ const DiscussionDetail = () => {
             <CheckCircle size={14} /> Solved
           </div>
         )}
-        <h1 className="text-2xl md:text-3xl font-heading font-bold text-white mb-4 pr-32">{post.title}</h1>
+        <h1 className={`text-2xl md:text-3xl font-heading font-bold text-white mb-4 break-words ${post.isResolved ? 'pt-12 sm:pt-0 sm:pr-32' : ''}`}>{post.title}</h1>
         
         <div className="flex flex-wrap items-center gap-4 text-sm text-secondary/80 mb-6 border-b border-white/5 pb-6">
           <span className="flex items-center gap-1.5 bg-white/5 px-3 py-1 rounded-full"><UserIcon size={14} /> {post.author?.name || 'Unknown User'}</span>
@@ -120,7 +124,7 @@ const DiscussionDetail = () => {
 
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mt-8 pt-4 border-t border-white/5 gap-4">
           {post.tags && post.tags.length > 0 ? (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {post.tags.map(tag => (
                 <span key={tag} className="bg-sky-500/10 text-sky-400 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase border border-sky-500/20">
                   {tag}
@@ -174,7 +178,7 @@ const DiscussionDetail = () => {
       </div>
 
       {/* Add Reply */}
-      <div className="glass-card p-6 border border-white/10 relative overflow-hidden">
+      {!isGuest && <div className="glass-card p-6 border border-white/10 relative overflow-hidden">
         <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none text-primary"><Reply size={100} /></div>
         <h3 className="text-lg font-heading font-bold text-white mb-4 relative z-10">Add a Reply</h3>
         {post.isResolved ? (
@@ -201,7 +205,7 @@ const DiscussionDetail = () => {
             </div>
           </form>
         )}
-      </div>
+      </div>}
 
       {/* Resolve Confirmation Modal */}
       {showResolveModal && (
